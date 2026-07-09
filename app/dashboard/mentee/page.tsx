@@ -1,18 +1,36 @@
-import { CalendarClock, HeartHandshake, ShieldCheck, Milestone, CalendarDays } from "lucide-react";
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { CalendarClock, HeartHandshake, ShieldCheck, Milestone } from "lucide-react";
 import { SessionCard } from "@/components/dashboard/session-card";
-import { getUpcomingSessions } from "@/lib/db-service";
-import { getCurrentUser } from "@/lib/auth";
-import { redirect } from "next/navigation";
+import { clientGetUpcomingSessions } from "@/lib/client-db";
+import { getCurrentUserClient } from "@/lib/auth";
 
-export default async function MenteeDashboardPage() {
-  const user = await getCurrentUser();
-  
-  if (!user) {
-    redirect("/mentors");
+export default function MenteeDashboardPage() {
+  const router = useRouter();
+  const [mounted, setMounted] = useState(false);
+  const [activeUser, setActiveUser] = useState<any>(null);
+  const [sessions, setSessions] = useState<any[]>([]);
+
+  useEffect(() => {
+    setMounted(true);
+    const user = getCurrentUserClient();
+    if (!user) {
+      router.push("/signup");
+      return;
+    }
+    setActiveUser(user);
+    setSessions(clientGetUpcomingSessions(user.id, "MENTEE"));
+  }, [router]);
+
+  if (!mounted || !activeUser) {
+    return (
+      <main className="min-h-screen bg-zinc-950 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-violet-500" />
+      </main>
+    );
   }
-
-  // Fetch upcoming sessions for Mentee
-  const sessions = await getUpcomingSessions(user.id, "MENTEE");
 
   // Calculate totals
   const paidSessionsCount = sessions.filter((s) => s.status === "PAID").length;

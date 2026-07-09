@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Navbar } from "@/components/layout/navbar";
-import { getCurrentUser } from "@/lib/auth";
 import { Plus_Jakarta_Sans } from "next/font/google";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -15,17 +14,15 @@ export const metadata: Metadata = {
   description: "Mentorship sessions that fund NGO donations directly via Stripe Connect."
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const user = await getCurrentUser();
-
   return (
     <html lang="en" className="dark">
       <body className={`${plusJakarta.variable} font-sans antialiased min-h-screen flex flex-col bg-zinc-950 text-zinc-100`}>
-        <Navbar user={user} />
+        <Navbar />
         <div className="flex-1">
           {children}
         </div>

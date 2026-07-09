@@ -1,5 +1,7 @@
-import { CalendarDays, CircleDollarSign, ExternalLink, HeartHandshake, Video, Sparkles, MessageSquare } from "lucide-react";
-import { startCheckout } from "@/app/actions/payments";
+"use client";
+
+import { useRouter } from "next/navigation";
+import { CalendarDays, CircleDollarSign, ExternalLink, HeartHandshake, Video, MessageSquare } from "lucide-react";
 
 type SessionCardProps = {
   session: {
@@ -36,12 +38,19 @@ function formatMoney(cents: number, currency: string): string {
 }
 
 export function SessionCard({ session, perspective }: SessionCardProps) {
+  const router = useRouter();
+
   const counterpartName = perspective === "mentee" 
     ? (session.mentor?.name || session.mentor?.email) 
     : (session.mentee?.name || session.mentee?.email);
 
   const counterpartRole = perspective === "mentee" ? "Mentor" : "Mentee";
   const zoomHref = perspective === "mentor" ? (session.zoomStartUrl || session.zoomLink) : session.zoomLink;
+
+  const handlePayClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    router.push(`/checkout/simulate?sessionId=${session.id}`);
+  };
 
   return (
     <article className="flex flex-col justify-between gap-5 rounded-2xl glass-panel glass-panel-hover p-6 relative overflow-hidden group">
@@ -102,16 +111,13 @@ export function SessionCard({ session, perspective }: SessionCardProps) {
       {/* Action Buttons */}
       <div className="pt-3 flex flex-wrap gap-2.5 relative z-10">
         {perspective === "mentee" && session.status === "PENDING" ? (
-          <form action={startCheckout} className="w-full sm:w-auto">
-            <input type="hidden" name="sessionId" value={session.id} />
-            <button
-              type="submit"
-              className="w-full sm:w-auto inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-white px-4 text-xs font-bold text-zinc-950 shadow hover:bg-zinc-100 active:scale-[0.98] transition cursor-pointer"
-            >
-              <CircleDollarSign className="size-3.5" />
-              Donate & Confirm Book
-            </button>
-          </form>
+          <button
+            onClick={handlePayClick}
+            className="w-full sm:w-auto inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-white px-4 text-xs font-bold text-zinc-950 shadow hover:bg-zinc-100 active:scale-[0.98] transition cursor-pointer"
+          >
+            <CircleDollarSign className="size-3.5" />
+            Donate & Confirm Book
+          </button>
         ) : null}
 
         {session.status === "PAID" && zoomHref ? (
@@ -119,7 +125,7 @@ export function SessionCard({ session, perspective }: SessionCardProps) {
             href={zoomHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full sm:w-auto inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-zinc-900 border border-zinc-800 px-4 text-xs font-bold text-zinc-200 hover:text-white hover:bg-zinc-800 active:scale-[0.98] transition"
+            className="w-full sm:w-auto inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-zinc-900 border border-zinc-800 px-4 text-xs font-bold text-zinc-200 hover:text-white hover:bg-zinc-800 active:scale-[0.98] transition animate-pulse"
           >
             <Video className="size-3.5 text-violet-400" />
             {perspective === "mentor" ? "Start Zoom (Host)" : "Join Zoom"}

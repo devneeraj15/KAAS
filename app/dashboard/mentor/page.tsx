@@ -1,26 +1,45 @@
-import { CalendarClock, HeartHandshake, Trophy, Users, ShieldCheck } from "lucide-react";
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { CalendarClock, Trophy, Users, ShieldCheck } from "lucide-react";
 import { SessionCard } from "@/components/dashboard/session-card";
-import { getUpcomingSessions } from "@/lib/db-service";
-import { getCurrentUser } from "@/lib/auth";
-import { redirect } from "next/navigation";
+import { clientGetUpcomingSessions } from "@/lib/client-db";
+import { getCurrentUserClient } from "@/lib/auth";
 
-export default async function MentorDashboardPage() {
-  const user = await getCurrentUser();
+export default function MentorDashboardPage() {
+  const router = useRouter();
+  const [mounted, setMounted] = useState(false);
+  const [activeUser, setActiveUser] = useState<any>(null);
+  const [sessions, setSessions] = useState<any[]>([]);
 
-  if (!user) {
-    redirect("/mentors");
+  useEffect(() => {
+    setMounted(true);
+    const user = getCurrentUserClient();
+    if (!user) {
+      router.push("/signup");
+      return;
+    }
+    
+    if (user.role !== "MENTOR") {
+      router.push("/dashboard/mentee");
+      return;
+    }
+    
+    setActiveUser(user);
+    setSessions(clientGetUpcomingSessions(user.id, "MENTOR"));
+  }, [router]);
+
+  if (!mounted || !activeUser) {
+    return (
+      <main className="min-h-screen bg-zinc-950 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-violet-500" />
+      </main>
+    );
   }
-
-  if (user.role !== "MENTOR") {
-    // If not mentor, redirect to mentee dashboard
-    redirect("/dashboard/mentee");
-  }
-
-  // Fetch upcoming sessions for Mentor
-  const sessions = await getUpcomingSessions(user.id, "MENTOR");
 
   // Calculate totals
-  const totalKarma = user.karma_points || 0;
+  const totalKarma = activeUser.karma_points || 0;
   const activeSessionsCount = sessions.filter((s) => s.status === "PAID").length;
   const pendingSessionsCount = sessions.filter((s) => s.status === "PENDING").length;
 

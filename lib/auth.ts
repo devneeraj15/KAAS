@@ -1,39 +1,42 @@
-import { cookies } from "next/headers";
-import { getCurrentSupabaseUser } from "@/lib/supabase/server";
-import { getUser } from "@/lib/db-service";
+import { clientGetUser } from "./client-db";
 
-export async function getCurrentUser() {
-  // Try Supabase first
-  const supabaseUser = await getCurrentSupabaseUser();
-  if (supabaseUser) {
-    const dbUser = await getUser(supabaseUser.id);
-    if (dbUser) {
-      return dbUser;
-    }
+const IS_BROWSER = typeof window !== "undefined";
+
+export function getCurrentUserClient() {
+  if (!IS_BROWSER) {
+    // Default mentee profile for static pre-rendering
     return {
-      id: supabaseUser.id,
-      email: supabaseUser.email || "user@supabase.local",
+      id: "22222222-2222-4222-8222-222222222222",
+      email: "mentee@karma.local",
       role: "MENTEE" as const,
       karma_points: 0,
-      name: supabaseUser.email?.split("@")[0] || "Supabase User",
+      name: "Peter Parker",
       priceCents: 0
     };
   }
 
-  // Fallback to mock cookies
-  const cookieStore = await cookies();
-  const mockRole = cookieStore.get("karma_mock_role")?.value || "MENTEE";
-
-  if (mockRole === "MENTOR") {
-    // Sarah Connor (Sarah Connor is the primary demo mentor)
-    return await getUser("11111111-1111-4111-8111-111111111111");
+  const role = localStorage.getItem("karma_mock_role") || "MENTEE";
+  if (role === "MENTOR") {
+    const activeMentorId = localStorage.getItem("karma_active_mentor_id") || "11111111-1111-4111-8111-111111111111";
+    return clientGetUser(activeMentorId) || clientGetUser("11111111-1111-4111-8111-111111111111");
   } else {
-    // Peter Parker (Peter Parker is the primary demo mentee)
-    return await getUser("22222222-2222-4222-8222-222222222222");
+    const activeMenteeId = localStorage.getItem("karma_active_mentee_id") || "22222222-2222-4222-8222-222222222222";
+    return clientGetUser(activeMenteeId) || clientGetUser("22222222-2222-4222-8222-222222222222");
   }
 }
 
-export async function setMockRole(role: "MENTOR" | "MENTEE") {
-  const cookieStore = await cookies();
-  cookieStore.set("karma_mock_role", role, { path: "/" });
+export function setMockRoleClient(role: "MENTOR" | "MENTEE") {
+  if (IS_BROWSER) {
+    localStorage.setItem("karma_mock_role", role);
+  }
+}
+
+export function setActiveUserIdClient(id: string, role: "MENTOR" | "MENTEE") {
+  if (IS_BROWSER) {
+    if (role === "MENTOR") {
+      localStorage.setItem("karma_active_mentor_id", id);
+    } else {
+      localStorage.setItem("karma_active_mentee_id", id);
+    }
+  }
 }

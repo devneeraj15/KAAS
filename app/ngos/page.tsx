@@ -1,8 +1,25 @@
-import { getNgos } from "@/lib/db-service";
-import { HeartHandshake, ShieldCheck, Landmark } from "lucide-react";
+"use client";
 
-export default async function NgosPage() {
-  const ngos = await getNgos();
+import { useEffect, useState } from "react";
+import { clientGetNgos } from "@/lib/client-db";
+import { ShieldCheck, Landmark } from "lucide-react";
+
+export default function NgosPage() {
+  const [mounted, setMounted] = useState(false);
+  const [ngos, setNgos] = useState<any[]>([]);
+
+  useEffect(() => {
+    setMounted(true);
+    setNgos(clientGetNgos());
+  }, []);
+
+  if (!mounted) {
+    return (
+      <main className="min-h-screen bg-zinc-950 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-violet-500" />
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col items-center">

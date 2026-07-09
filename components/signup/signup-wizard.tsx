@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { handleMenteeSignUp, handleMentorSignUp, handleNgoSignUp } from "@/app/actions/signup-actions";
+import { useRouter } from "next/navigation";
+import { clientCreateUser, clientCreateNgo } from "@/lib/client-db";
+import { setMockRoleClient, setActiveUserIdClient } from "@/lib/auth";
 import { User, ShieldCheck, HeartHandshake, HelpCircle, ArrowRight, Check } from "lucide-react";
 
 interface SignupWizardProps {
@@ -9,24 +11,147 @@ interface SignupWizardProps {
 }
 
 export function SignupWizard({ ngos }: SignupWizardProps) {
+  const router = useRouter();
   const [persona, setPersona] = useState<"MENTEE" | "MENTOR" | "NGO" | null>(null);
   const [claim80G, setClaim80G] = useState(false);
   const [acceptsFCRA, setAcceptsFCRA] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // Form submit wrapper to handle loading and errors
-  const handleFormSubmit = async (
-    e: React.FormEvent<HTMLFormElement>,
-    action: (formData: FormData) => Promise<void>
-  ) => {
+  // Client-Side Signup Handlers
+  const handleMenteeSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
     setLoading(true);
-    
+
     try {
       const formData = new FormData(e.currentTarget);
-      await action(formData);
+      const name = formData.get("name") as string;
+      const email = formData.get("email") as string;
+      const password = formData.get("password") as string;
+      const claimTaxExemption = formData.get("claimTaxExemption") === "true";
+      const pan = formData.get("pan") as string;
+
+      if (!name || !email || !password) {
+        throw new Error("Missing mandatory fields: Name, Email, and Password.");
+      }
+
+      if (claimTaxExemption) {
+        if (!pan) {
+          throw new Error("PAN is mandatory to claim Section 80G tax deductions.");
+        }
+        // Simple PAN Validation Regex: 5 letters, 4 numbers, 1 letter
+        const panRegex = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/;
+        if (!panRegex.test(pan.toUpperCase())) {
+          throw new Error("Invalid PAN format. Must be like ABCDE1234F.");
+        }
+      }
+
+      // Create mentee user in client db
+      const newUser = clientCreateUser({
+        email,
+        role: "MENTEE",
+        name,
+        priceCents: 0
+      });
+
+      // Log in client-side
+      setMockRoleClient("MENTEE");
+      setActiveUserIdClient(newUser.id, "MENTEE");
+
+      // Redirect
+      router.push("/dashboard/mentee");
+    } catch (err: any) {
+      setError(err.message || "An unexpected error occurred during signup.");
+      setLoading(false);
+    }
+  };
+
+  const handleMentorSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+
+    try {
+      const formData = new FormData(e.currentTarget);
+      const name = formData.get("name") as string;
+      const email = formData.get("email") as string;
+      const password = formData.get("password") as string;
+      const title = formData.get("title") as string;
+      const bio = formData.get("bio") as string;
+      const priceUSD = parseFloat(formData.get("priceUSD") as string || "50");
+      const defaultNgoId = formData.get("defaultNgoId") as string;
+      const proBonoConsent = formData.get("proBonoConsent") === "true";
+
+      if (!name || !email || !password || !defaultNgoId) {
+        throw new Error("Missing mandatory fields: Name, Email, Password, or NGO selection.");
+      }
+
+      if (!proBonoConsent) {
+        throw new Error("You must agree to the pro bono volunteering terms to onboard as a mentor.");
+      }
+
+      const priceCents = Math.round(priceUSD * 100);
+
+      // Create mentor user in client db
+      const newUser = clientCreateUser({
+        email,
+        role: "MENTOR",
+        name,
+        title,
+        bio,
+        defaultNgoId,
+        priceCents
+      });
+
+      // Log in client-side
+      setMockRoleClient("MENTOR");
+      setActiveUserIdClient(newUser.id, "MENTOR");
+
+      // Redirect
+      router.push("/dashboard/mentor");
+    } catch (err: any) {
+      setError(err.message || "An unexpected error occurred during signup.");
+      setLoading(false);
+    }
+  };
+
+  const handleNgoSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+
+    try {
+      const formData = new FormData(e.currentTarget);
+      const name = formData.get("name") as string;
+      const taxId = formData.get("taxId") as string; // NGO Business PAN
+      const exemption80G = formData.get("exemption80G") as string;
+      const registration12A = formData.get("registration12A") as string;
+      const darpanId = formData.get("darpanId") as string;
+      const description = formData.get("description") as string;
+      const logo = formData.get("logo") as string || "🏢";
+      const acceptsInternational = formData.get("acceptsInternational") === "true";
+      const fcraRegNumber = formData.get("fcraRegNumber") as string;
+      
+      if (!name || !taxId || !exemption80G || !registration12A || !darpanId) {
+        throw new Error("Missing mandatory NGO credentials.");
+      }
+
+      if (acceptsInternational && !fcraRegNumber) {
+        throw new Error("FCRA registration is mandatory to accept international donations.");
+      }
+
+      // Create NGO in client db
+      clientCreateNgo({
+        name,
+        tax_id: taxId.toUpperCase(),
+        stripe_connect_id: `acct_sim_${crypto.randomUUID().slice(0, 8)}`,
+        description: description || "Verified NGO dedicated to social impact.",
+        logo
+      });
+
+      // Redirect
+      router.push("/ngos");
     } catch (err: any) {
       setError(err.message || "An unexpected error occurred during signup.");
       setLoading(false);
@@ -102,390 +227,404 @@ export function SignupWizard({ ngos }: SignupWizardProps) {
         </div>
       )}
 
-      {/* Step 2: Form Display */}
-      {persona !== null && (
-        <div className="relative z-10">
-          {/* Back button */}
-          <button
-            onClick={() => {
-              setPersona(null);
-              setError(null);
-            }}
-            className="text-xs text-zinc-500 hover:text-white mb-6 transition"
-          >
-            ← Change Role
-          </button>
+      {/* Step 2: Mentee Form */}
+      {persona === "MENTEE" && (
+        <form onSubmit={handleMenteeSubmit} className="space-y-6 relative z-10">
+          <div className="space-y-4">
+            <h2 className="text-lg font-bold text-white border-b border-zinc-900 pb-2">Mentee Profile Details</h2>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-zinc-400">Full Name</label>
+                <input
+                  type="text"
+                  name="name"
+                  required
+                  placeholder="e.g. Peter Parker"
+                  className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none focus:border-zinc-800"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-zinc-400">Email Address</label>
+                <input
+                  type="email"
+                  name="email"
+                  required
+                  placeholder="e.g. peter@parker.com"
+                  className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none focus:border-zinc-800"
+                />
+              </div>
+            </div>
 
-          {/* Mentee Form */}
-          {persona === "MENTEE" && (
-            <form onSubmit={(e) => handleFormSubmit(e, handleMenteeSignUp)} className="space-y-5">
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-zinc-400">Full Name (as on PAN)</label>
-                  <input
-                    type="text"
-                    name="name"
-                    required
-                    placeholder="Peter Parker"
-                    className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 outline-none focus:border-zinc-800"
-                  />
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-zinc-400">Password</label>
+              <input
+                type="password"
+                name="password"
+                required
+                placeholder="Choose a password"
+                className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none focus:border-zinc-800"
+              />
+            </div>
+
+            {/* Indian 80G Tax Exemption Declaration */}
+            <div className="rounded-xl border border-zinc-900 bg-zinc-950/50 p-4 space-y-4">
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  value="true"
+                  name="claimTaxExemption"
+                  checked={claim80G}
+                  onChange={(e) => setClaim80G(e.target.checked)}
+                  className="mt-1 accent-violet-500"
+                />
+                <div className="flex-1">
+                  <span className="text-sm font-semibold text-zinc-200">
+                    I want to claim 80G Tax Exemption (Indian Residents)
+                  </span>
+                  <p className="text-xs text-zinc-500 mt-1 leading-normal">
+                    Check this box if you require an 80G tax benefit certificate. The NGO will issue a Form 10BE certificate using your PAN card.
+                  </p>
                 </div>
+              </label>
 
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-zinc-400">Email Address</label>
-                  <input
-                    type="email"
-                    name="email"
-                    required
-                    placeholder="peter@parker.com"
-                    className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 outline-none focus:border-zinc-800"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-zinc-400">Password</label>
-                  <input
-                    type="password"
-                    name="password"
-                    required
-                    placeholder="••••••••"
-                    className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 outline-none focus:border-zinc-800"
-                  />
-                </div>
-
-                {/* 80G Exemption checkbox */}
-                <div className="rounded-xl border border-zinc-900 bg-zinc-950/30 p-4">
-                  <label className="flex items-start gap-3 cursor-pointer">
+              {/* Conditional PAN & Address slide down */}
+              {claim80G && (
+                <div className="space-y-4 pt-3 border-t border-zinc-900/60 animate-in fade-in slide-in-from-top-2 duration-200">
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-zinc-400">PAN Card Number</label>
                     <input
-                      type="checkbox"
-                      name="claimTaxExemption"
-                      value="true"
-                      checked={claim80G}
-                      onChange={(e) => setClaim80G(e.target.checked)}
-                      className="mt-1 accent-violet-500"
+                      type="text"
+                      name="pan"
+                      required
+                      placeholder="e.g. ABCDE1234F"
+                      className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none focus:border-zinc-800 uppercase"
                     />
-                    <div className="flex-1 select-none">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-sm font-bold text-zinc-200">Claim 80G Tax Exemption (India)</span>
-                        <div className="group relative">
-                          <HelpCircle className="size-3.5 text-zinc-500 hover:text-zinc-300" />
-                          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-48 rounded bg-zinc-900 p-2 text-[10px] text-zinc-400 leading-normal hidden group-hover:block border border-zinc-800 shadow-2xl z-50">
-                            Required under Section 80G to let the NGO issue a valid Form 10BE tax receipt.
-                          </div>
-                        </div>
-                      </div>
-                      <p className="text-xs text-zinc-500 mt-1 leading-normal">
-                        Check this if you are an Indian taxpayer and want to deduct 50% of the session fee.
-                      </p>
-                    </div>
-                  </label>
-
-                  {/* Sliding PAN inputs */}
-                  {claim80G && (
-                    <div className="mt-4 pt-4 border-t border-zinc-900/80 space-y-4 animate-fadeIn">
-                      <div className="space-y-2">
-                        <label className="text-xs font-semibold text-zinc-400">PAN Number (Format: ABCDE1234F)</label>
-                        <input
-                          type="text"
-                          name="pan"
-                          required={claim80G}
-                          pattern="^[A-Za-z]{5}[0-9]{4}[A-Za-z]{1}$"
-                          placeholder="ABCDE1234F"
-                          className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 outline-none focus:border-zinc-800 uppercase"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <label className="text-xs font-semibold text-zinc-400">Postal Address (as per PAN)</label>
-                        <textarea
-                          name="address"
-                          required={claim80G}
-                          rows={2}
-                          placeholder="Full address required for tax receipts..."
-                          className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 outline-none focus:border-zinc-800"
-                        />
-                      </div>
-                    </div>
-                  )}
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-zinc-400">Mailing Address (for receipts)</label>
+                    <textarea
+                      name="address"
+                      required
+                      rows={2}
+                      placeholder="Enter your registered billing address in India"
+                      className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none focus:border-zinc-800"
+                    />
+                  </div>
                 </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex justify-between items-center gap-4">
+            <button
+              type="button"
+              onClick={() => setPersona(null)}
+              className="text-xs font-semibold text-zinc-500 hover:text-zinc-300 transition"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-violet-600 px-6 font-semibold text-white shadow hover:bg-violet-500 active:scale-[0.98] transition cursor-pointer disabled:opacity-50"
+            >
+              {loading ? "Creating Profile..." : "Create Account"}
+              <ArrowRight className="size-4" />
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Step 2: Mentor Form */}
+      {persona === "MENTOR" && (
+        <form onSubmit={handleMentorSubmit} className="space-y-6 relative z-10">
+          <div className="space-y-4">
+            <h2 className="text-lg font-bold text-white border-b border-zinc-900 pb-2">Mentor Onboarding</h2>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-zinc-400">Full Name</label>
+                <input
+                  type="text"
+                  name="name"
+                  required
+                  placeholder="e.g. Sarah Connor"
+                  className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none focus:border-zinc-800"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-zinc-400">Email Address</label>
+                <input
+                  type="email"
+                  name="email"
+                  required
+                  placeholder="e.g. sarah@karma.local"
+                  className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none focus:border-zinc-800"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-zinc-400">Password</label>
+                <input
+                  type="password"
+                  name="password"
+                  required
+                  placeholder="Choose a password"
+                  className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none focus:border-zinc-800"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-zinc-400">Job Title / Specialty</label>
+                <input
+                  type="text"
+                  name="title"
+                  required
+                  placeholder="e.g. Staff Security Architect"
+                  className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none focus:border-zinc-800"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-zinc-400">Biography</label>
+              <textarea
+                name="bio"
+                required
+                rows={2}
+                placeholder="Tell potential mentees about your expertise and background..."
+                className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none focus:border-zinc-800"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Hour Fee (USD) */}
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-zinc-400">Session Fee (USD / hr)</label>
+                <input
+                  type="number"
+                  name="priceUSD"
+                  defaultValue="50"
+                  min="5"
+                  max="1000"
+                  required
+                  className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none focus:border-zinc-800"
+                />
               </div>
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-6 font-semibold text-white shadow-lg hover:brightness-110 active:scale-[0.98] transition disabled:opacity-50 cursor-pointer"
-              >
-                {loading ? "Registering..." : "Complete Signup"}
-                <ArrowRight className="size-4" />
-              </button>
-            </form>
-          )}
-
-          {/* Mentor Form */}
-          {persona === "MENTOR" && (
-            <form onSubmit={(e) => handleFormSubmit(e, handleMentorSignUp)} className="space-y-5">
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold text-zinc-400">Full Name</label>
-                    <input
-                      type="text"
-                      name="name"
-                      required
-                      placeholder="Sarah Connor"
-                      className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 outline-none focus:border-zinc-800"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold text-zinc-400">Professional Title</label>
-                    <input
-                      type="text"
-                      name="title"
-                      required
-                      placeholder="Staff Software Engineer"
-                      className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 outline-none focus:border-zinc-800"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-zinc-400">Email Address</label>
-                  <input
-                    type="email"
-                    name="email"
-                    required
-                    placeholder="sarah@karma.local"
-                    className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 outline-none focus:border-zinc-800"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-zinc-400">Password</label>
-                  <input
-                    type="password"
-                    name="password"
-                    required
-                    placeholder="••••••••"
-                    className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 outline-none focus:border-zinc-800"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-zinc-400">Biography</label>
-                  <textarea
-                    name="bio"
-                    rows={2}
-                    placeholder="Brief professional background and focus areas for mentees..."
-                    className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 outline-none focus:border-zinc-800"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Default NGO Picker */}
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold text-zinc-400">Default Target NGO</label>
-                    <select
-                      name="defaultNgoId"
-                      required
-                      className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 outline-none focus:border-zinc-800"
-                    >
-                      {ngos.map((ngo) => (
-                        <option key={ngo.id} value={ngo.id} className="bg-zinc-950 text-zinc-200">
-                          {ngo.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Rate selector */}
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold text-zinc-400">Session Booking Rate (USD)</label>
-                    <select
-                      name="priceUSD"
-                      required
-                      className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 outline-none focus:border-zinc-800"
-                    >
-                      <option value="50">$50 / Session</option>
-                      <option value="100">$100 / Session</option>
-                      <option value="150">$150 / Session</option>
-                      <option value="250">$250 / Session</option>
-                    </select>
-                  </div>
-                </div>
-
-                {/* Volunteer pact checkbox */}
-                <div className="rounded-xl border border-zinc-900 bg-zinc-950/30 p-4">
-                  <label className="flex items-start gap-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      name="proBonoConsent"
-                      value="true"
-                      required
-                      className="mt-1 accent-rose-500"
-                    />
-                    <div className="flex-1 select-none">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-sm font-bold text-zinc-200">Indian Volunteer Regulations Pact</span>
-                        <div className="group relative">
-                          <HelpCircle className="size-3.5 text-zinc-500 hover:text-zinc-300" />
-                          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-48 rounded bg-zinc-900 p-2 text-[10px] text-zinc-400 leading-normal hidden group-hover:block border border-zinc-800 shadow-2xl z-50">
-                            Ensures compliance under the Income Tax Act that session fees are routed as a direct donation from mentee to NGO, generating no income or GST liabilities for you.
-                          </div>
-                        </div>
-                      </div>
-                      <p className="text-xs text-zinc-500 mt-1 leading-normal">
-                        I agree that 100% of the session fee is paid directly by the mentee to the NGO. I am volunteering my time pro bono and will not receive any financial compensation.
-                      </p>
-                    </div>
-                  </label>
-                </div>
+              {/* Supported NGO */}
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-zinc-400">Default Supported NGO</label>
+                <select
+                  name="defaultNgoId"
+                  required
+                  className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-400 outline-none focus:border-zinc-800"
+                >
+                  <option value="">Select NGO partner...</option>
+                  {ngos.map((ngo) => (
+                    <option key={ngo.id} value={ngo.id}>
+                      {ngo.name}
+                    </option>
+                  ))}
+                </select>
               </div>
+            </div>
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-rose-600 to-amber-500 px-6 font-semibold text-white shadow-lg hover:brightness-110 active:scale-[0.98] transition disabled:opacity-50 cursor-pointer"
-              >
-                {loading ? "Registering..." : "Complete Signup"}
-                <ArrowRight className="size-4" />
-              </button>
-            </form>
-          )}
-
-          {/* NGO Form */}
-          {persona === "NGO" && (
-            <form onSubmit={(e) => handleFormSubmit(e, handleNgoSignUp)} className="space-y-5">
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-zinc-400">NGO Legal Name (as per registration)</label>
-                  <input
-                    type="text"
-                    name="name"
-                    required
-                    placeholder="Bright Futures Foundation"
-                    className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 outline-none focus:border-zinc-800"
-                  />
+            {/* Indian Pro Bono Compliance Declaration */}
+            <div className="rounded-xl border border-rose-950/30 bg-rose-950/10 p-4">
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  value="true"
+                  name="proBonoConsent"
+                  required
+                  className="mt-1 accent-rose-500"
+                />
+                <div className="flex-1">
+                  <span className="text-sm font-semibold text-zinc-200 flex items-center gap-1">
+                    Sign Indian Pro Bono Compliance Pact
+                    <HelpCircle className="size-3 text-zinc-500" />
+                  </span>
+                  <p className="text-xs text-zinc-400 mt-1 leading-normal">
+                    I declare that my sessions are hosted 100% pro bono as a volunteer. I agree that booking fees bypass my account and flow directly to the selected NGO, avoiding local GST/personal income tax implications.
+                  </p>
                 </div>
+              </label>
+            </div>
+          </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold text-zinc-400">Organization PAN (Tax ID)</label>
-                    <input
-                      type="text"
-                      name="taxId"
-                      required
-                      placeholder="AAATB1234C"
-                      className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 outline-none focus:border-zinc-800 uppercase"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold text-zinc-400">NITI Aayog Darpan ID</label>
-                    <input
-                      type="text"
-                      name="darpanId"
-                      required
-                      placeholder="KA/2026/0123456"
-                      className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 outline-none focus:border-zinc-800"
-                    />
-                  </div>
-                </div>
+          <div className="flex justify-between items-center gap-4">
+            <button
+              type="button"
+              onClick={() => setPersona(null)}
+              className="text-xs font-semibold text-zinc-500 hover:text-zinc-300 transition"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-rose-600 px-6 font-semibold text-white shadow hover:bg-rose-500 active:scale-[0.98] transition cursor-pointer disabled:opacity-50"
+            >
+              {loading ? "Registering Mentor..." : "Onboard Mentor"}
+              <ArrowRight className="size-4" />
+            </button>
+          </div>
+        </form>
+      )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold text-zinc-400">Section 80G Exemption ID</label>
-                    <input
-                      type="text"
-                      name="exemption80G"
-                      required
-                      placeholder="80G/EXEMPT/12345"
-                      className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 outline-none focus:border-zinc-800"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold text-zinc-400">Section 12A Registration Number</label>
-                    <input
-                      type="text"
-                      name="registration12A"
-                      required
-                      placeholder="12A/REG/67890"
-                      className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 outline-none focus:border-zinc-800"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-zinc-400">Mission Description</label>
-                  <textarea
-                    name="description"
-                    rows={2}
-                    placeholder="Briefly state your organization's mission and how donations are utilized..."
-                    className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 outline-none focus:border-zinc-800"
-                  />
-                </div>
-
-                {/* FCRA Toggle */}
-                <div className="rounded-xl border border-zinc-900 bg-zinc-950/30 p-4">
-                  <label className="flex items-start gap-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      name="acceptsInternational"
-                      value="true"
-                      checked={acceptsFCRA}
-                      onChange={(e) => setAcceptsFCRA(e.target.checked)}
-                      className="mt-1 accent-emerald-500"
-                    />
-                    <div className="flex-1 select-none">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-sm font-bold text-zinc-200">FCRA Compliance (International Donations)</span>
-                        <div className="group relative">
-                          <HelpCircle className="size-3.5 text-zinc-500 hover:text-zinc-300" />
-                          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-48 rounded bg-zinc-900 p-2 text-[10px] text-zinc-400 leading-normal hidden group-hover:block border border-zinc-800 shadow-2xl z-50">
-                            Required under FCRA rules for Indian NGOs receiving payments from foreign clients/cards. Must route to designated State Bank of India account.
-                          </div>
-                        </div>
-                      </div>
-                      <p className="text-xs text-zinc-500 mt-1 leading-normal">
-                        Check this if you want to allow international mentees to book sessions.
-                      </p>
-                    </div>
-                  </label>
-
-                  {acceptsFCRA && (
-                    <div className="mt-4 pt-4 border-t border-zinc-900/80 space-y-4 animate-fadeIn">
-                      <div className="space-y-2">
-                        <label className="text-xs font-semibold text-zinc-400">FCRA Registration Number</label>
-                        <input
-                          type="text"
-                          name="fcraRegNumber"
-                          required={acceptsFCRA}
-                          placeholder="FCRA-REG-987654321"
-                          className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 outline-none focus:border-zinc-800"
-                        />
-                      </div>
-                      <div className="rounded-lg bg-zinc-900/40 p-3 border border-zinc-850 text-[10px] text-zinc-500 leading-relaxed">
-                        ⚠️ **FCRA Bank Routing Alert**: Per central regulations, all incoming foreign currency transfers will be locked to routing via SBI Main Branch, New Delhi, linked to your Stripe account.
-                      </div>
-                    </div>
-                  )}
-                </div>
+      {/* Step 2: NGO Form */}
+      {persona === "NGO" && (
+        <form onSubmit={handleNgoSubmit} className="space-y-6 relative z-10">
+          <div className="space-y-4">
+            <h2 className="text-lg font-bold text-white border-b border-zinc-900 pb-2">NGO Partner Registry</h2>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-zinc-400">NGO Organization Name</label>
+                <input
+                  type="text"
+                  name="name"
+                  required
+                  placeholder="e.g. Save the Earth Foundation"
+                  className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none focus:border-zinc-800"
+                />
               </div>
-
-              {/* Stripe connected onboarding notice */}
-              <div className="rounded-xl border border-emerald-950/40 bg-emerald-950/10 p-4 text-xs text-emerald-300/80 flex items-center gap-2">
-                <Check className="size-4 text-emerald-400 shrink-0" />
-                <span>On complete, you will be redirected to Stripe Connect KYC verification.</span>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-zinc-400">NGO PAN (Tax ID)</label>
+                <input
+                  type="text"
+                  name="taxId"
+                  required
+                  placeholder="e.g. AAATT1234A"
+                  className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none focus:border-zinc-800 uppercase"
+                />
               </div>
+            </div>
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 font-semibold text-white shadow-lg hover:brightness-110 active:scale-[0.98] transition disabled:opacity-50 cursor-pointer"
-              >
-                {loading ? "Onboarding..." : "Register & Onboard Stripe"}
-                <ArrowRight className="size-4" />
-              </button>
-            </form>
-          )}
-        </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-zinc-400">Section 80G Exemption ID</label>
+                <input
+                  type="text"
+                  name="exemption80G"
+                  required
+                  placeholder="e.g. 80G/2026-27/005"
+                  className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none focus:border-zinc-800 uppercase"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-zinc-400">Section 12A Registration ID</label>
+                <input
+                  type="text"
+                  name="registration12A"
+                  required
+                  placeholder="e.g. 12A/2026-27/012"
+                  className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none focus:border-zinc-800 uppercase"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-zinc-400">NITI Aayog Darpan Unique ID</label>
+                <input
+                  type="text"
+                  name="darpanId"
+                  required
+                  placeholder="e.g. DL/2026/012345"
+                  className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none focus:border-zinc-800 uppercase"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-zinc-400">Logo Icon / Emoji</label>
+                <input
+                  type="text"
+                  name="logo"
+                  defaultValue="🌱"
+                  className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none focus:border-zinc-800 text-center"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-zinc-400">NGO Focus & Mission Description</label>
+              <textarea
+                name="description"
+                rows={2}
+                required
+                placeholder="Briefly explain the cause and demographics your NGO supports..."
+                className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none focus:border-zinc-800"
+              />
+            </div>
+
+            {/* FCRA Foreign Funding Compliance Toggle */}
+            <div className="rounded-xl border border-emerald-950/30 bg-emerald-950/10 p-4 space-y-4">
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  value="true"
+                  name="acceptsInternational"
+                  checked={acceptsFCRA}
+                  onChange={(e) => setAcceptsFCRA(e.target.checked)}
+                  className="mt-1 accent-emerald-500"
+                />
+                <div className="flex-1">
+                  <span className="text-sm font-semibold text-zinc-200">
+                    Accept International Donations (FCRA Registration)
+                  </span>
+                  <p className="text-xs text-zinc-500 mt-1 leading-normal">
+                    Enable this checkbox if you wish to collect payments from overseas. Indian regulations require a valid Foreign Contribution Regulation Act registration.
+                  </p>
+                </div>
+              </label>
+
+              {/* Conditional FCRA Registration Number */}
+              {acceptsFCRA && (
+                <div className="space-y-4 pt-3 border-t border-zinc-950/60 animate-in fade-in slide-in-from-top-2 duration-200">
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-zinc-400">FCRA Registration Number</label>
+                    <input
+                      type="text"
+                      name="fcRegNumber"
+                      required
+                      placeholder="e.g. FCRA-094420124"
+                      className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none focus:border-zinc-800 uppercase"
+                    />
+                  </div>
+                  
+                  {/* Warning on bank account routing */}
+                  <div className="rounded-lg border border-zinc-900 bg-zinc-950/70 p-3 flex items-start gap-2.5">
+                    <Check className="size-4 text-emerald-500 shrink-0 mt-0.5" />
+                    <p className="text-[10px] text-zinc-400 leading-normal">
+                      <strong>Foreign Bank Account Rule:</strong> International transactions will be routed exclusively to your designated SBI Main Branch, Sansad Marg, New Delhi account in accordance with central directives.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex justify-between items-center gap-4">
+            <button
+              type="button"
+              onClick={() => setPersona(null)}
+              className="text-xs font-semibold text-zinc-500 hover:text-zinc-300 transition"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 font-semibold text-white shadow hover:bg-emerald-500 active:scale-[0.98] transition cursor-pointer disabled:opacity-50"
+            >
+              {loading ? "Registering NGO..." : "Register NGO"}
+              <ArrowRight className="size-4" />
+            </button>
+          </div>
+        </form>
       )}
     </div>
   );

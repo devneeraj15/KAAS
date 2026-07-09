@@ -1,11 +1,29 @@
-import Link from "next/link";
-import { getMentors, getNgos } from "@/lib/db-service";
-import { HeartHandshake, ShieldCheck, Video, Users, Gift, ArrowRight } from "lucide-react";
+"use client";
 
-export default async function HomePage() {
-  const mentors = await getMentors();
-  const ngos = await getNgos();
-  
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { clientGetMentors, clientGetNgos } from "@/lib/client-db";
+import { HeartHandshake, Users, Gift, Video, ArrowRight } from "lucide-react";
+
+export default function HomePage() {
+  const [mounted, setMounted] = useState(false);
+  const [mentors, setMentors] = useState<any[]>([]);
+  const [ngos, setNgos] = useState<any[]>([]);
+
+  useEffect(() => {
+    setMounted(true);
+    setMentors(clientGetMentors());
+    setNgos(clientGetNgos());
+  }, []);
+
+  if (!mounted) {
+    return (
+      <main className="min-h-screen bg-zinc-950 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-violet-500" />
+      </main>
+    );
+  }
+
   // Calculate stats
   const totalDonatedCents = ngos.reduce((acc, ngo) => acc + (ngo.totalRaisedCents || 0), 0);
   const totalDonatedUSD = (totalDonatedCents / 100).toLocaleString("en-US", {

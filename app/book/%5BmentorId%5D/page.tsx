@@ -1,7 +1,10 @@
+"use client";
+
+import { use, useEffect, useState } from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { getMentor, getNgos } from "@/lib/db-service";
-import { bookMentorSession } from "@/app/actions/payments";
+import { useRouter } from "next/navigation";
+import { clientGetMentor, clientGetNgos, clientCreateSession } from "@/lib/client-db";
+import { getCurrentUserClient } from "@/lib/auth";
 import { Heart, CalendarDays, HeartHandshake, Info } from "lucide-react";
 
 interface BookPageProps {
@@ -10,16 +13,60 @@ interface BookPageProps {
   }>;
 }
 
-export default async function BookMentorPage({ params }: BookPageProps) {
-  const { mentorId } = await params;
-  const mentor = await getMentor(mentorId);
-  if (!mentor) {
-    notFound();
+export default function BookMentorPage({ params }: BookPageProps) {
+  const router = useRouter();
+  const { mentorId } = use(params);
+
+  const [mounted, setMounted] = useState(false);
+  const [mentor, setMentor] = useState<any>(null);
+  const [ngos, setNgos] = useState<any[]>([]);
+  const [activeUser, setActiveUser] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Form State
+  const [selectedDate, setSelectedDate] = useState("");
+  const [selectedSlot, setSelectedSlot] = useState("");
+  const [selectedNgoId, setSelectedNgoId] = useState("");
+  const [notes, setNotes] = useState("");
+
+  useEffect(() => {
+    setMounted(true);
+    const m = clientGetMentor(mentorId);
+    setMentor(m);
+    
+    const loadedNgos = clientGetNgos();
+    setNgos(loadedNgos);
+    
+    const user = getCurrentUserClient();
+    setActiveUser(user);
+
+    if (m && loadedNgos.length > 0) {
+      // Default to mentor default NGO or the first NGO in the list
+      setSelectedNgoId(m.defaultNgoId || loadedNgos[0].id);
+    }
+  }, [mentorId]);
+
+  if (!mounted) {
+    return (
+      <main className="min-h-screen bg-zinc-950 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-violet-500" />
+      </main>
+    );
   }
 
-  const ngos = await getNgos();
+  if (!mentor) {
+    return (
+      <main className="min-h-screen bg-zinc-950 text-zinc-100 flex items-center justify-center p-4">
+        <div className="text-center rounded-2xl glass-panel p-8 max-w-sm">
+          <h2 className="text-xl font-bold text-white">Mentor Not Found</h2>
+          <p className="text-sm text-zinc-400 mt-2">The mentor profile you are trying to book does not exist.</p>
+          <Link href="/mentors" className="mt-4 inline-block text-xs font-semibold text-violet-400">Back to Directory</Link>
+        </div>
+      </main>
+    );
+  }
 
-  // Generate next 5 days as options (skipping weekends if we want, or just next 5 calendar days)
+  // Generate next 5 days as options
   const dateOptions = [];
   const daysOfWeek = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -41,6 +88,47 @@ export default async function BookMentorPage({ params }: BookPageProps) {
 
   const defaultNgo = ngos.find((n) => n.id === mentor.defaultNgoId) || ngos[0];
 
+  const handleBookingSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    if (!activeUser) {
+      setError("You must be logged in to book a session.");
+      return;
+    }
+
+    if (activeUser.role !== "MENTEE") {
+      setError("Only Mentees can book sessions. Please switch your role to 'Mentee' in the navbar top-right switcher first!");
+      return;
+    }
+
+    if (!selectedDate || !selectedSlot || !selectedNgoId) {
+      setError("Please select a date, time slot, and supported NGO to continue.");
+      return;
+    }
+
+    try {
+      // Combine date and slot time
+      const scheduledAt = new Date(`${selectedDate}T${selectedSlot}:00.000Z`);
+
+      // Create session in local storage client database
+      const newSession = clientCreateSession({
+        mentorId: mentor.id,
+        menteeId: activeUser.id,
+        ngoId: selectedNgoId,
+        scheduledAt,
+        priceCents: mentor.priceCents,
+        currency: "usd",
+        notes
+      });
+
+      // Redirect to client-side checkout simulator
+      router.push(`/checkout/simulate?sessionId=${newSession.id}`);
+    } catch (err: any) {
+      setError(err.message || "Failed to create booking.");
+    }
+  };
+
   return (
     <main className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col items-center">
       <section className="w-full max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
@@ -51,6 +139,12 @@ export default async function BookMentorPage({ params }: BookPageProps) {
         >
           ← Back to Mentors
         </Link>
+
+        {error && (
+          <div className="rounded-xl border border-red-500/30 bg-red-950/20 p-4 text-sm text-red-400 mb-8 max-w-5xl">
+            ⚠️ {error}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left Column: Mentor Profile Summary */}
@@ -101,9 +195,7 @@ export default async function BookMentorPage({ params }: BookPageProps) {
             <div className="rounded-2xl glass-panel p-6 md:p-8 space-y-6">
               <h2 className="text-xl font-bold text-white">Book Mentorship Session</h2>
 
-              <form action={bookMentorSession} className="space-y-6">
-                <input type="hidden" name="mentorId" value={mentor.id} />
-
+              <form onSubmit={handleBookingSubmit} className="space-y-6">
                 {/* 1. Date Selector */}
                 <div className="space-y-3">
                   <label className="text-sm font-semibold text-zinc-300 flex items-center gap-2">
@@ -111,20 +203,25 @@ export default async function BookMentorPage({ params }: BookPageProps) {
                     Select a Date
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {dateOptions.map((opt, idx) => (
+                    {dateOptions.map((opt) => (
                       <label
                         key={opt.value}
-                        className="flex flex-col items-center justify-center p-3 rounded-xl border border-zinc-900 bg-zinc-950/60 hover:bg-zinc-900 hover:border-zinc-800 cursor-pointer transition text-center select-none has-[:checked]:border-violet-500 has-[:checked]:bg-violet-950/30 group"
+                        className={`flex flex-col items-center justify-center p-3 rounded-xl border cursor-pointer transition text-center select-none ${
+                          selectedDate === opt.value
+                            ? "border-violet-500 bg-violet-950/30"
+                            : "border-zinc-900 bg-zinc-950/60 hover:bg-zinc-900 hover:border-zinc-800"
+                        }`}
                       >
                         <input
                           type="radio"
                           name="date"
                           value={opt.value}
-                          defaultChecked={idx === 0}
+                          checked={selectedDate === opt.value}
+                          onChange={(e) => setSelectedDate(e.target.value)}
                           className="sr-only"
                           required
                         />
-                        <span className="text-sm font-semibold text-zinc-200 group-has-[:checked]:text-white">
+                        <span className={`text-sm font-semibold ${selectedDate === opt.value ? "text-white" : "text-zinc-200"}`}>
                           {opt.label}
                         </span>
                       </label>
@@ -136,20 +233,25 @@ export default async function BookMentorPage({ params }: BookPageProps) {
                 <div className="space-y-3">
                   <label className="text-sm font-semibold text-zinc-300">Select a Time Slot</label>
                   <div className="grid grid-cols-2 gap-2">
-                    {timeSlots.map((opt, idx) => (
+                    {timeSlots.map((opt) => (
                       <label
                         key={opt.value}
-                        className="flex flex-col items-center justify-center p-3 rounded-xl border border-zinc-900 bg-zinc-950/60 hover:bg-zinc-900 hover:border-zinc-800 cursor-pointer transition text-center select-none has-[:checked]:border-violet-500 has-[:checked]:bg-violet-950/30 group"
+                        className={`flex flex-col items-center justify-center p-3 rounded-xl border cursor-pointer transition text-center select-none ${
+                          selectedSlot === opt.value
+                            ? "border-violet-500 bg-violet-950/30"
+                            : "border-zinc-900 bg-zinc-950/60 hover:bg-zinc-900 hover:border-zinc-800"
+                        }`}
                       >
                         <input
                           type="radio"
                           name="slot"
                           value={opt.value}
-                          defaultChecked={idx === 1}
+                          checked={selectedSlot === opt.value}
+                          onChange={(e) => setSelectedSlot(e.target.value)}
                           className="sr-only"
                           required
                         />
-                        <span className="text-sm font-semibold text-zinc-200 group-has-[:checked]:text-white">
+                        <span className={`text-sm font-semibold ${selectedSlot === opt.value ? "text-white" : "text-zinc-200"}`}>
                           {opt.label}
                         </span>
                       </label>
@@ -167,20 +269,25 @@ export default async function BookMentorPage({ params }: BookPageProps) {
                     {ngos.map((ngo) => (
                       <label
                         key={ngo.id}
-                        className="flex items-start gap-3 p-3.5 rounded-xl border border-zinc-900 bg-zinc-950/60 hover:bg-zinc-900 hover:border-zinc-800 cursor-pointer transition select-none has-[:checked]:border-rose-500 has-[:checked]:bg-rose-950/10 group"
+                        className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition select-none ${
+                          selectedNgoId === ngo.id
+                            ? "border-rose-500 bg-rose-950/10"
+                            : "border-zinc-900 bg-zinc-950/60 hover:bg-zinc-900 hover:border-zinc-800"
+                        }`}
                       >
                         <input
                           type="radio"
                           name="ngoId"
                           value={ngo.id}
-                          defaultChecked={ngo.id === defaultNgo.id}
+                          checked={selectedNgoId === ngo.id}
+                          onChange={(e) => setSelectedNgoId(e.target.value)}
                           className="mt-1 accent-rose-500"
                           required
                         />
                         <div className="flex-1">
                           <div className="flex items-center gap-1.5">
                             <span className="text-base">{ngo.logo || "🎓"}</span>
-                            <span className="text-sm font-bold text-zinc-200 group-has-[:checked]:text-white">
+                            <span className={`text-sm font-bold ${selectedNgoId === ngo.id ? "text-white" : "text-zinc-200"}`}>
                               {ngo.name}
                             </span>
                           </div>
@@ -199,6 +306,8 @@ export default async function BookMentorPage({ params }: BookPageProps) {
                   <textarea
                     name="notes"
                     rows={3}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
                     placeholder="Describe what you want to learn or achieve in this session (optional)..."
                     className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-4 text-sm text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-zinc-700 transition"
                   />

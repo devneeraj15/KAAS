@@ -1,10 +1,28 @@
-import Link from "next/link";
-import { getMentors, getNgos } from "@/lib/db-service";
-import { ShieldCheck, GraduationCap, Coins, Search } from "lucide-react";
+"use client";
 
-export default async function MentorsPage() {
-  const mentors = await getMentors();
-  const ngos = await getNgos();
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { clientGetMentors, clientGetNgos } from "@/lib/client-db";
+import { GraduationCap } from "lucide-react";
+
+export default function MentorsPage() {
+  const [mounted, setMounted] = useState(false);
+  const [mentors, setMentors] = useState<any[]>([]);
+  const [ngos, setNgos] = useState<any[]>([]);
+
+  useEffect(() => {
+    setMounted(true);
+    setMentors(clientGetMentors());
+    setNgos(clientGetNgos());
+  }, []);
+
+  if (!mounted) {
+    return (
+      <main className="min-h-screen bg-zinc-950 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-violet-500" />
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col items-center">
