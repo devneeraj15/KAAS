@@ -1,0 +1,27 @@
+
+> karma-mentorship-marketplace@0.1.0 dev
+> next dev --hostname 127.0.0.1 --port 3000
+
+▲ Next.js 16.2.4 (Turbopack)
+- Local:         http://127.0.0.1:3000
+- Network:       http://127.0.0.1:3000
+✓ Ready in 1622ms
+Creating turbopack project {
+  dir: 'C:\\Users\\devne\\OneDrive\\Desktop\\Side-projects\\KAAS',
+  testMode: true
+}
+
+○ Compiling /dashboard/mentee ...
+ GET /dashboard/mentee 200 in 4.5s (next.js: 4.0s, application-code: 554ms)
+✓ Compiled in 83ms
+ GET /dashboard/mentee 200 in 130ms (next.js: 10ms, application-code: 120ms)
+✓ Compiled in 135ms
+ GET /dashboard/mentee 200 in 134ms (next.js: 16ms, application-code: 118ms)
+ GET /dashboard/mentee 200 in 113ms (next.js: 14ms, application-code: 98ms)
+ GET /dashboard/mentee 200 in 681ms (next.js: 380ms, application-code: 301ms)
+ GET /dashboard/mentee 200 in 103ms (next.js: 7ms, application-code: 96ms)
+ GET /dashboard/mentee 200 in 56ms (next.js: 5ms, application-code: 51ms)
+ GET /dashboard/mentee 200 in 305ms (next.js: 10ms, application-code: 295ms)
+ GET /dashboard/mentor 200 in 1405ms (next.js: 1313ms, application-code: 92ms)
+ GET /dashboard/mentor 200 in 140ms (next.js: 12ms, application-code: 128ms)
+ GET /dashboard/mentee 200 in 155ms (next.js: 11ms, application-code: 144ms)

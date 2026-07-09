@@ -1,0 +1,69 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  MENTOR
+  MENTEE
+}
+
+enum SessionStatus {
+  PENDING
+  PAID
+  COMPLETED
+}
+
+model User {
+  id             String    @id @default(uuid()) @db.Uuid
+  email          String    @unique
+  role           UserRole
+  karma_points   Int       @default(0)
+  mentorSessions Session[] @relation("MentorSessions")
+  menteeSessions Session[] @relation("MenteeSessions")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model NGO {
+  id                String    @id @default(uuid()) @db.Uuid
+  name              String
+  stripe_connect_id String    @unique
+  tax_id            String    @unique
+  sessions          Session[]
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+model Session {
+  id                      String        @id @default(uuid()) @db.Uuid
+  mentorId                String        @db.Uuid
+  menteeId                String        @db.Uuid
+  ngoId                   String        @db.Uuid
+  scheduledAt             DateTime
+  status                  SessionStatus @default(PENDING)
+  zoomLink                String?
+  zoomStartUrl            String?       @db.Text
+  zoomMeetingId           String?
+  priceCents              Int           @default(5000)
+  currency                String        @default("usd")
+  stripeCheckoutSessionId String?       @unique
+  stripePaymentIntentId   String?
+  paidAt                  DateTime?
+  completedAt             DateTime?
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
+
+  mentor User @relation("MentorSessions", fields: [mentorId], references: [id], onDelete: Restrict)
+  mentee User @relation("MenteeSessions", fields: [menteeId], references: [id], onDelete: Restrict)
+  ngo    NGO  @relation(fields: [ngoId], references: [id], onDelete: Restrict)
+
+  @@index([mentorId, scheduledAt])
+  @@index([menteeId, scheduledAt])
+  @@index([ngoId])
+  @@index([status])
+}

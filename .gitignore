@@ -1,0 +1,8 @@
+.env
+.env*.local
+.next
+lib/generated/prisma
+node_modules
+dist
+coverage
+*.tsbuildinfo
