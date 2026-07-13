@@ -216,11 +216,12 @@ function SimulateCheckoutContent() {
             </div>
           </div>
 
-          {/* Cardholder Name */}
           <div className="space-y-2">
             <label className="text-xs font-semibold text-zinc-400">Name on Card</label>
             <input
               type="text"
+              name="cardholderName"
+              placeholder="Name on Card"
               defaultValue={session.mentee?.name || "Peter Parker"}
               className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none focus:border-zinc-800"
               required
