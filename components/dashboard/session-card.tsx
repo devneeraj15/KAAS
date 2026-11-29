@@ -1,7 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { CalendarDays, CircleDollarSign, ExternalLink, HeartHandshake, Video, MessageSquare } from "lucide-react";
+import { CheckCircle2, Clock, HeartHandshake, MessageSquareText, Video } from "lucide-react";
+import { cn } from "@/lib/cn";
+import { formatMoney, formatSessionTime } from "@/lib/format";
+import { Avatar, Badge, Button, buttonClasses, type BadgeTone } from "@/components/ui";
 
 type SessionCardProps = {
   session: {
@@ -12,126 +15,106 @@ type SessionCardProps = {
     zoomStartUrl?: string | null;
     priceCents: number;
     currency: string;
-    mentor?: { email: string; name?: string };
-    mentee?: { email: string; name?: string };
-    ngo: { name: string; logo?: string };
+    mentor?: { email: string; name?: string; serviceTitle?: string; durationMins?: number };
+    mentee?: { email: string; name?: string; title?: string };
+    ngo?: { name: string; logo?: string };
     notes?: string | null;
   };
   perspective: "mentor" | "mentee";
 };
 
-function formatDate(date: Date): string {
-  return new Intl.DateTimeFormat("en", {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true
-  }).format(date);
-}
-
-function formatMoney(cents: number, currency: string): string {
-  return new Intl.NumberFormat("en", {
-    style: "currency",
-    currency: currency.toUpperCase()
-  }).format(cents / 100);
-}
+const STATUS: Record<SessionCardProps["session"]["status"], { label: string; tone: BadgeTone }> = {
+  PAID: { label: "Confirmed", tone: "mint" },
+  PENDING: { label: "Awaiting payment", tone: "butter" },
+  COMPLETED: { label: "Completed", tone: "neutral" }
+};
 
 export function SessionCard({ session, perspective }: SessionCardProps) {
   const router = useRouter();
 
-  const counterpartName = perspective === "mentee" 
-    ? (session.mentor?.name || session.mentor?.email) 
-    : (session.mentee?.name || session.mentee?.email);
+  const counterpart = perspective === "mentee" ? session.mentor : session.mentee;
+  const counterpartName = counterpart?.name || counterpart?.email || "Unknown";
+  const subtitle =
+    perspective === "mentee" ? session.mentor?.serviceTitle || "1:1 mentorship call" : session.mentee?.title || "Audience member";
+  const zoomHref = perspective === "mentor" ? session.zoomStartUrl || session.zoomLink : session.zoomLink;
+  const status = STATUS[session.status];
+  const d = session.scheduledAt;
 
-  const counterpartRole = perspective === "mentee" ? "Mentor" : "Mentee";
-  const zoomHref = perspective === "mentor" ? (session.zoomStartUrl || session.zoomLink) : session.zoomLink;
-
-  const handlePayClick = (e: React.MouseEvent) => {
-    e.preventDefault();
+  const handlePayClick = () => {
     router.push(`/checkout/simulate?sessionId=${session.id}`);
   };
 
   return (
-    <article className="flex flex-col justify-between gap-5 rounded-2xl glass-panel glass-panel-hover p-6 relative overflow-hidden group">
-      {/* Background radial highlight */}
-      <div className="absolute top-0 right-0 h-24 w-24 bg-gradient-to-br from-violet-600/5 to-rose-500/5 rounded-full blur-xl group-hover:scale-150 transition-transform duration-300 pointer-events-none" />
+    <article
+      className={cn(
+        "flex flex-col gap-4 rounded-card border border-line bg-canvas p-4 transition-[box-shadow,border-color] duration-300 ease-soft hover:border-line-strong hover:shadow-lift sm:flex-row sm:items-center sm:gap-5 sm:p-5",
+        session.status === "COMPLETED" && "opacity-80"
+      )}
+    >
+      {/* Date block + who */}
+      <div className="flex min-w-0 flex-1 items-start gap-4">
+        <div
+          className={cn(
+            "flex w-14 shrink-0 flex-col items-center rounded-control py-2",
+            session.status === "PENDING" ? "bg-butter text-butter-ink" : session.status === "PAID" ? "bg-coral-soft text-coral-ink" : "bg-cream-deep text-muted"
+          )}
+        >
+          <span className="text-[10px] font-bold uppercase tracking-wide">{d.toLocaleDateString("en-IN", { month: "short" })}</span>
+          <span className="text-xl font-bold leading-tight">{d.getDate()}</span>
+          <span className="text-[10px] font-semibold">{d.toLocaleDateString("en-IN", { weekday: "short" })}</span>
+        </div>
 
-      <div className="space-y-4">
-        {/* Card Header */}
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider">
-              {counterpartRole}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={status.tone} size="xs" dot>
+              {status.label}
+            </Badge>
+          </div>
+          <div className="mt-1.5 flex items-center gap-2">
+            <Avatar name={counterpartName} size="xs" />
+            <h3 className="truncate text-[15px] font-bold text-ink">{counterpartName}</h3>
+          </div>
+          <p className="mt-0.5 truncate text-[13px] text-muted">{subtitle}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+            <span className="inline-flex items-center gap-1">
+              <Clock className="size-3.5" /> {formatSessionTime(d)}
             </span>
-            <h2 className="mt-1 text-lg font-bold text-white leading-tight">
-              {counterpartName || "Karma Member"}
-            </h2>
+            {session.ngo && (
+              <span className="inline-flex min-w-0 items-center gap-1">
+                <HeartHandshake className="size-3.5 text-coral" />
+                <span className="truncate">
+                  {formatMoney(session.priceCents, session.currency)} to {session.ngo.name}
+                </span>
+              </span>
+            )}
           </div>
-          
-          {/* Status Badge */}
-          <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider ${
-            session.status === "PAID"
-              ? "border-emerald-500/30 bg-emerald-950/30 text-emerald-400"
-              : session.status === "PENDING"
-              ? "border-amber-500/30 bg-amber-950/30 text-amber-400"
-              : "border-purple-500/30 bg-purple-950/30 text-purple-400"
-          }`}>
-            {session.status}
-          </span>
-        </div>
-
-        {/* Metadata Details */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-zinc-900/80 text-xs text-zinc-400">
-          <div className="flex items-center gap-2">
-            <CalendarDays className="size-4 text-violet-400" />
-            <span>{formatDate(new Date(session.scheduledAt))}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <HeartHandshake className="size-4 text-rose-500" />
-            <span className="truncate">{session.ngo.logo || "🎓"} {session.ngo.name}</span>
-          </div>
-          <div className="flex items-center gap-2 font-mono">
-            <CircleDollarSign className="size-4 text-amber-500" />
-            <span>{formatMoney(session.priceCents, session.currency)}</span>
-          </div>
-        </div>
-
-        {/* Notes (If present) */}
-        {session.notes && (
-          <div className="rounded-xl border border-zinc-900 bg-zinc-950/50 p-3.5 flex items-start gap-2.5">
-            <MessageSquare className="size-4 text-zinc-500 shrink-0 mt-0.5" />
-            <p className="text-xs text-zinc-400 leading-normal italic">
-              &ldquo;{session.notes}&rdquo;
+          {session.notes && (
+            <p className="mt-2 flex items-start gap-1.5 text-[13px] leading-relaxed text-ink-soft">
+              <MessageSquareText className="mt-0.5 size-3.5 shrink-0 text-subtle" />
+              <span className="line-clamp-2">{session.notes}</span>
             </p>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
-      {/* Action Buttons */}
-      <div className="pt-3 flex flex-wrap gap-2.5 relative z-10">
+      {/* Action */}
+      <div className="flex shrink-0 sm:w-44 sm:justify-end">
         {perspective === "mentee" && session.status === "PENDING" ? (
-          <button
-            onClick={handlePayClick}
-            className="w-full sm:w-auto inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-white px-4 text-xs font-bold text-zinc-950 shadow hover:bg-zinc-100 active:scale-[0.98] transition cursor-pointer"
-          >
-            <CircleDollarSign className="size-3.5" />
-            Donate & Confirm Book
-          </button>
-        ) : null}
-
-        {session.status === "PAID" && zoomHref ? (
-          <a
-            href={zoomHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-full sm:w-auto inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-zinc-900 border border-zinc-800 px-4 text-xs font-bold text-zinc-200 hover:text-white hover:bg-zinc-800 active:scale-[0.98] transition animate-pulse"
-          >
-            <Video className="size-3.5 text-violet-400" />
-            {perspective === "mentor" ? "Start Zoom (Host)" : "Join Zoom"}
-            <ExternalLink className="size-3" />
+          <Button onClick={handlePayClick} size="sm" block className="sm:w-auto">
+            Pay & confirm
+          </Button>
+        ) : session.status === "PAID" && zoomHref ? (
+          <a href={zoomHref} target="_blank" rel="noreferrer" className={buttonClasses("secondary", "sm", "w-full sm:w-auto")}>
+            <Video className="size-4" />
+            {perspective === "mentor" ? "Start call" : "Join call"}
           </a>
-        ) : null}
+        ) : session.status === "COMPLETED" ? (
+          <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-mint-ink">
+            <CheckCircle2 className="size-4" /> Impact delivered
+          </span>
+        ) : (
+          <span className="text-[13px] text-muted">Waiting on the booker</span>
+        )}
       </div>
     </article>
   );

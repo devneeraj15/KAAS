@@ -1,42 +1,56 @@
 import { clientGetUser } from "./client-db";
+import { DEMO_MENTEE_ID, DEMO_MENTOR_ID, SEED_USERS } from "./seed-data";
 
 const IS_BROWSER = typeof window !== "undefined";
 
+function read(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function write(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
+}
+
 export function getCurrentUserClient() {
   if (!IS_BROWSER) {
-    // Default mentee profile for static pre-rendering
-    return {
-      id: "22222222-2222-4222-8222-222222222222",
-      email: "mentee@karma.local",
-      role: "MENTEE" as const,
-      karma_points: 0,
-      name: "Peter Parker",
-      priceCents: 0
-    };
+    // Default audience profile for static pre-rendering
+    return SEED_USERS.find((u) => u.id === DEMO_MENTEE_ID)!;
   }
 
-  const role = localStorage.getItem("karma_mock_role") || "MENTEE";
+  const role = read("karma_mock_role") || "MENTEE";
   if (role === "MENTOR") {
-    const activeMentorId = localStorage.getItem("karma_active_mentor_id") || "11111111-1111-4111-8111-111111111111";
-    return clientGetUser(activeMentorId) || clientGetUser("11111111-1111-4111-8111-111111111111");
+    const activeMentorId = read("karma_active_mentor_id") || DEMO_MENTOR_ID;
+    return clientGetUser(activeMentorId) || clientGetUser(DEMO_MENTOR_ID);
   } else {
-    const activeMenteeId = localStorage.getItem("karma_active_mentee_id") || "22222222-2222-4222-8222-222222222222";
-    return clientGetUser(activeMenteeId) || clientGetUser("22222222-2222-4222-8222-222222222222");
+    const activeMenteeId = read("karma_active_mentee_id") || DEMO_MENTEE_ID;
+    return clientGetUser(activeMenteeId) || clientGetUser(DEMO_MENTEE_ID);
   }
 }
 
 export function setMockRoleClient(role: "MENTOR" | "MENTEE") {
   if (IS_BROWSER) {
-    localStorage.setItem("karma_mock_role", role);
+    write("karma_mock_role", role);
   }
 }
 
 export function setActiveUserIdClient(id: string, role: "MENTOR" | "MENTEE") {
   if (IS_BROWSER) {
-    if (role === "MENTOR") {
-      localStorage.setItem("karma_active_mentor_id", id);
-    } else {
-      localStorage.setItem("karma_active_mentee_id", id);
-    }
+    write(role === "MENTOR" ? "karma_active_mentor_id" : "karma_active_mentee_id", id);
+  }
+}
+
+/** Forget any signed-up demo identities and go back to the seeded demo users. */
+export function resetActiveUsersClient() {
+  if (IS_BROWSER) {
+    try {
+      localStorage.removeItem("karma_active_mentor_id");
+      localStorage.removeItem("karma_active_mentee_id");
+    } catch {}
   }
 }

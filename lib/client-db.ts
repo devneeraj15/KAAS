@@ -1,104 +1,13 @@
 "use client";
 
 import { type MockUser, type MockNGO, type MockSession } from "./mock-db";
+import { SEED_NGOS, SEED_USERS, buildSeedSessions } from "./seed-data";
 
 const IS_BROWSER = typeof window !== "undefined";
 
-const INITIAL_USERS: MockUser[] = [
-  {
-    id: "11111111-1111-4111-8111-111111111111",
-    email: "mentor@karma.local",
-    role: "MENTOR",
-    karma_points: 50,
-    name: "Sarah Connor",
-    title: "Staff Software Engineer",
-    bio: "Former systems architect turned cyber security expert. Passionate about mentoring early career developers and giving back to science and education.",
-    priceCents: 10000,
-    defaultNgoId: "33333333-3333-4333-8333-333333333333"
-  },
-  {
-    id: "11111111-1111-4111-8111-111111111112",
-    email: "tony@stark.local",
-    role: "MENTOR",
-    karma_points: 350,
-    name: "Tony Stark",
-    title: "Principal Robotics Architect",
-    bio: "Genius, billionaire, playboy, philanthropist. Booking my slot is expensive, but 100% of it goes to funding medical research globally. Let's build something grand.",
-    priceCents: 50000,
-    defaultNgoId: "33333333-3333-4333-8333-333333333334"
-  },
-  {
-    id: "11111111-1111-4111-8111-111111111113",
-    email: "bruce@banner.local",
-    role: "MENTOR",
-    karma_points: 120,
-    name: "Bruce Banner",
-    title: "Bioinformatics Lead Researcher",
-    bio: "Analyzing gamma-ray dataset structures and molecular biology. Let's talk data structures, computational biology, and structural analysis. I support clean energy.",
-    priceCents: 8000,
-    defaultNgoId: "33333333-3333-4333-8333-333333333335"
-  },
-  {
-    id: "22222222-2222-4222-8222-222222222222",
-    email: "mentee@karma.local",
-    role: "MENTEE",
-    karma_points: 0,
-    name: "Peter Parker",
-    priceCents: 0
-  }
-];
-
-const INITIAL_NGOS: MockNGO[] = [
-  {
-    id: "33333333-3333-4333-8333-333333333333",
-    name: "Bright Futures Foundation",
-    stripe_connect_id: "acct_template_ngofund",
-    tax_id: "TEMPLATE-TAX-ID-1",
-    description: "Empowering children around the globe with technology, literacy, and education programs.",
-    logo: "🎓",
-    totalRaisedCents: 5000
-  },
-  {
-    id: "33333333-3333-4333-8333-333333333334",
-    name: "Doctors Without Borders",
-    stripe_connect_id: "acct_template_doctors",
-    tax_id: "TEMPLATE-TAX-ID-2",
-    description: "Providing life-saving medical humanitarian aid to people threatened by conflicts, disasters, and epidemics.",
-    logo: "🏥",
-    totalRaisedCents: 0
-  },
-  {
-    id: "33333333-3333-4333-8333-333333333335",
-    name: "Save the Earth Fund",
-    stripe_connect_id: "acct_template_earth",
-    tax_id: "TEMPLATE-TAX-ID-3",
-    description: "Committed to combating climate change, preserving ecosystems, and transitioning communities to clean energy.",
-    logo: "🌍",
-    totalRaisedCents: 0
-  }
-];
-
-const INITIAL_SESSIONS: MockSession[] = [
-  {
-    id: "44444444-4444-4444-8444-444444444444",
-    mentorId: "11111111-1111-4111-8111-111111111111",
-    menteeId: "22222222-2222-4222-8222-222222222222",
-    ngoId: "33333333-3333-4333-8333-333333333333",
-    scheduledAt: new Date(Date.now() + 24 * 60 * 60 * 1000 * 2).toISOString(), // 2 days from now
-    status: "PAID",
-    zoomLink: "https://zoom.us/j/1234567890",
-    zoomStartUrl: "https://zoom.us/s/1234567890?zak=template",
-    zoomMeetingId: "1234567890",
-    priceCents: 5000,
-    currency: "usd",
-    stripeCheckoutSessionId: "cs_test_mock_12345",
-    stripePaymentIntentId: "pi_test_mock_12345",
-    paidAt: new Date().toISOString(),
-    completedAt: null,
-    createdAt: new Date().toISOString(),
-    notes: "Looking to review my resumes and practice system design interviews!"
-  }
-];
+/* Bump the version whenever the seed shape changes so returning visitors get fresh demo data. */
+const STORE_KEY = "kaas_db_v2";
+const LEGACY_KEYS = ["karma_db"];
 
 interface ClientDbStore {
   users: MockUser[];
@@ -106,32 +15,84 @@ interface ClientDbStore {
   sessions: MockSession[];
 }
 
+function freshStore(): ClientDbStore {
+  // Deep-copy so mutations never leak into the shared seed constants.
+  return structuredClone({ users: SEED_USERS, ngos: SEED_NGOS, sessions: buildSeedSessions() });
+}
+
+function readStorage(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Private mode / storage disabled: the app keeps working for this page view.
+  }
+}
+
+let memoryStore: ClientDbStore | null = null;
+
 function getStore(): ClientDbStore {
   if (!IS_BROWSER) {
-    return { users: INITIAL_USERS, ngos: INITIAL_NGOS, sessions: INITIAL_SESSIONS };
+    return freshStore();
   }
 
-  const stored = localStorage.getItem("karma_db");
+  const stored = readStorage(STORE_KEY);
   if (!stored) {
-    const fresh: ClientDbStore = { users: INITIAL_USERS, ngos: INITIAL_NGOS, sessions: INITIAL_SESSIONS };
-    localStorage.setItem("karma_db", JSON.stringify(fresh));
+    const fresh = memoryStore ?? freshStore();
+    memoryStore = fresh;
+    writeStorage(STORE_KEY, JSON.stringify(fresh));
+    for (const key of LEGACY_KEYS) {
+      try {
+        localStorage.removeItem(key);
+      } catch {}
+    }
     return fresh;
   }
 
   try {
     return JSON.parse(stored) as ClientDbStore;
   } catch (e) {
-    console.error("Failed parsing karma_db localStorage, resetting.", e);
-    const fresh: ClientDbStore = { users: INITIAL_USERS, ngos: INITIAL_NGOS, sessions: INITIAL_SESSIONS };
-    localStorage.setItem("karma_db", JSON.stringify(fresh));
+    console.warn("KAAS demo data was unreadable, resetting.", e);
+    const fresh = freshStore();
+    writeStorage(STORE_KEY, JSON.stringify(fresh));
     return fresh;
   }
 }
 
 function saveStore(store: ClientDbStore) {
   if (IS_BROWSER) {
-    localStorage.setItem("karma_db", JSON.stringify(store));
+    memoryStore = store;
+    writeStorage(STORE_KEY, JSON.stringify(store));
   }
+}
+
+/** Restore the original demo data (used by "Reset demo" in the shell). */
+export function clientResetDemoData() {
+  saveStore(freshStore());
+}
+
+/** Every session for a user (any status, past or future), newest first. */
+export function clientGetAllSessions(userId: string, role: "MENTOR" | "MENTEE"): any[] {
+  const store = getStore();
+  return store.sessions
+    .filter((s) => (role === "MENTOR" ? s.mentorId === userId : s.menteeId === userId))
+    .map((s) => ({
+      ...s,
+      scheduledAt: new Date(s.scheduledAt),
+      paidAt: s.paidAt ? new Date(s.paidAt) : null,
+      completedAt: s.completedAt ? new Date(s.completedAt) : null,
+      mentor: store.users.find((u) => u.id === s.mentorId),
+      mentee: store.users.find((u) => u.id === s.menteeId),
+      ngo: store.ngos.find((n) => n.id === s.ngoId)
+    }))
+    .sort((a, b) => b.scheduledAt.getTime() - a.scheduledAt.getTime());
 }
 
 export function clientGetUser(id: string): MockUser | null {

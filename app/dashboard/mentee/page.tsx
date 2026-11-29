@@ -2,16 +2,22 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarClock, HeartHandshake, ShieldCheck, Milestone } from "lucide-react";
-import { SessionCard } from "@/components/dashboard/session-card";
-import { clientGetUpcomingSessions } from "@/lib/client-db";
+import { CalendarCheck, CalendarClock, Check, Copy, HeartHandshake, PartyPopper, Wallet, X } from "lucide-react";
+import { clientGetAllSessions } from "@/lib/client-db";
 import { getCurrentUserClient } from "@/lib/auth";
+import { formatMoney, formatSessionDate, formatSessionTime } from "@/lib/format";
+import { BRAND } from "@/lib/brand";
+import { Badge, Button, ButtonLink, EmptyState, PageLoader, Stat } from "@/components/ui";
+import { PageContainer, PageHeader } from "@/components/layout/page";
+import { SessionList } from "@/components/dashboard/session-list";
 
 export default function MenteeDashboardPage() {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [activeUser, setActiveUser] = useState<any>(null);
   const [sessions, setSessions] = useState<any[]>([]);
+  const [justBooked, setJustBooked] = useState<any>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -20,98 +26,104 @@ export default function MenteeDashboardPage() {
       router.push("/signup");
       return;
     }
+    if (user.role === "MENTOR") {
+      router.replace("/dashboard/mentor");
+      return;
+    }
     setActiveUser(user);
-    setSessions(clientGetUpcomingSessions(user.id, "MENTEE"));
+    const all = clientGetAllSessions(user.id, "MENTEE");
+    setSessions(all);
+
+    // Success banner after the simulated checkout redirect
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("checkout") === "success") {
+      setJustBooked(all.find((s) => s.id === params.get("session")) ?? null);
+    }
   }, [router]);
 
-  if (!mounted || !activeUser) {
-    return (
-      <main className="min-h-screen bg-zinc-950 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-violet-500" />
-      </main>
-    );
-  }
+  if (!mounted || !activeUser) return <PageLoader />;
 
-  // Calculate totals
-  const paidSessionsCount = sessions.filter((s) => s.status === "PAID").length;
-  const pendingSessionsCount = sessions.filter((s) => s.status === "PENDING").length;
-  const totalSpentCents = sessions
-    .filter((s) => s.status === "PAID" || s.status === "COMPLETED")
-    .reduce((sum, s) => sum + s.priceCents, 0);
+  const fundedCents = sessions.filter((s) => s.status === "PAID" || s.status === "COMPLETED").reduce((sum, s) => sum + s.priceCents, 0);
+  const upcomingCount = sessions.filter((s) => s.status === "PAID" && s.scheduledAt.getTime() >= Date.now()).length;
+  const pendingCount = sessions.filter((s) => s.status === "PENDING").length;
+  const causes = new Set(sessions.filter((s) => s.status !== "PENDING").map((s) => s.ngoId)).size;
 
-  const totalSpentUSD = (totalSpentCents / 100).toLocaleString("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0
-  });
+  const shareText = justBooked
+    ? `I just booked a session with ${justBooked.mentor?.name} on ${BRAND.host}, and 100% of it (${formatMoney(justBooked.priceCents, justBooked.currency)}) goes to ${justBooked.ngo?.name}. Learning + impact 🙌`
+    : "";
+
+  const copyShare = async () => {
+    try {
+      await navigator.clipboard.writeText(shareText);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   return (
-    <main className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col items-center">
-      <section className="w-full max-w-6xl px-4 py-12 sm:px-6 lg:px-8 space-y-10">
-        {/* Dashboard Header */}
-        <header className="flex flex-wrap items-end justify-between gap-6 border-b border-zinc-900 pb-8">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-rose-500">Mentee Space</p>
-            <h1 className="mt-2 text-4xl font-extrabold text-white tracking-tight">My Upcoming Sessions</h1>
-            <p className="mt-2 text-sm text-zinc-400">
-              Manage your bookings, launch upcoming Zoom meetings, and review your donation history.
-            </p>
+    <PageContainer>
+      {justBooked && (
+        <div className="relative mb-6 overflow-hidden rounded-card-lg border border-mint-ink/15 bg-mint p-5 sm:p-6 animate-pop-in">
+          <button
+            type="button"
+            onClick={() => {
+              setJustBooked(null);
+              router.replace("/dashboard/mentee");
+            }}
+            className="absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-full text-mint-ink/70 hover:bg-white/50 hover:text-mint-ink cursor-pointer"
+            aria-label="Dismiss"
+          >
+            <X className="size-4" />
+          </button>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-white text-mint-ink">
+              <PartyPopper className="size-6" />
+            </span>
+            <div className="flex-1 pr-6">
+              <p className="text-lg font-bold text-ink">You're booked with {justBooked.mentor?.name}!</p>
+              <p className="mt-0.5 text-sm text-ink-soft">
+                {formatSessionDate(justBooked.scheduledAt)}, {formatSessionTime(justBooked.scheduledAt)}.{" "}
+                <span className="font-semibold">{formatMoney(justBooked.priceCents, justBooked.currency)}</span> is on its way to{" "}
+                {justBooked.ngo?.name}.
+              </p>
+            </div>
+            <Button variant="primary" size="sm" onClick={copyShare}>
+              {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+              {copied ? "Copied" : "Copy share post"}
+            </Button>
           </div>
-          
-          {/* Quick Metrics */}
-          <div className="flex flex-wrap gap-3">
-            {/* Total Donated */}
-            <div className="rounded-xl border border-zinc-900 bg-zinc-950/40 p-4 min-w-[140px] flex flex-col justify-between">
-              <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider flex items-center gap-1.5">
-                <HeartHandshake className="size-3.5 text-rose-500" />
-                Donated
-              </span>
-              <span className="text-2xl font-extrabold text-white font-mono mt-1.5">{totalSpentUSD}</span>
-            </div>
-            
-            {/* Paid Meetings count */}
-            <div className="rounded-xl border border-zinc-900 bg-zinc-950/40 p-4 min-w-[120px] flex flex-col justify-between">
-              <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider flex items-center gap-1.5">
-                <ShieldCheck className="size-3.5 text-emerald-500" />
-                Confirmed
-              </span>
-              <span className="text-2xl font-extrabold text-white font-mono mt-1.5">{paidSessionsCount}</span>
-            </div>
+        </div>
+      )}
 
-            {/* Pending payment meetings count */}
-            <div className="rounded-xl border border-zinc-900 bg-zinc-950/40 p-4 min-w-[120px] flex flex-col justify-between">
-              <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider flex items-center gap-1.5">
-                <Milestone className="size-3.5 text-amber-500" />
-                Pending
-              </span>
-              <span className="text-2xl font-extrabold text-white font-mono mt-1.5">{pendingSessionsCount}</span>
-            </div>
-          </div>
-        </header>
+      <PageHeader
+        eyebrow={<Badge tone="peach">{BRAND.module} · My bookings</Badge>}
+        title={`Hi ${activeUser.name?.split(" ")[0] ?? "there"} 👋`}
+        description="Your sessions, and the causes they're funding."
+        actions={<ButtonLink href="/mentors">Book a session</ButtonLink>}
+      />
 
-        {/* Sessions list */}
-        {sessions.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {sessions.map((session) => (
-              <SessionCard key={session.id} session={session} perspective="mentee" />
-            ))}
-          </div>
-        ) : (
-          <div className="flex flex-col items-center justify-center py-20 text-center border border-dashed border-zinc-800 rounded-2xl bg-zinc-900/10">
-            <CalendarClock className="size-12 text-zinc-600 mb-4 animate-pulse" />
-            <h3 className="text-xl font-bold text-white">No upcoming sessions yet</h3>
-            <p className="text-sm text-zinc-500 mt-2 max-w-sm">
-              Your booked sessions will appear here with NGO donation status and Zoom links. Find a mentor to start.
-            </p>
-            <a
-              href="/mentors"
-              className="mt-6 inline-flex h-10 items-center justify-center rounded-xl bg-zinc-900 border border-zinc-800 px-5 text-sm font-semibold text-zinc-200 hover:text-white hover:bg-zinc-850 hover:border-zinc-700 transition"
-            >
-              Book a Mentor
-            </a>
-          </div>
-        )}
-      </section>
-    </main>
+      <div className="mb-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <Stat label="Impact funded" value={formatMoney(fundedCents, "inr")} icon={<HeartHandshake className="size-4" />} iconTone="bg-coral-soft text-coral" />
+        <Stat label="Upcoming" value={upcomingCount} icon={<CalendarCheck className="size-4" />} iconTone="bg-mint text-mint-ink" />
+        <Stat label="Awaiting payment" value={pendingCount} icon={<Wallet className="size-4" />} iconTone="bg-butter text-butter-ink" />
+        <Stat label="Causes backed" value={causes} icon={<CalendarClock className="size-4" />} iconTone="bg-lavender text-lavender-ink" />
+      </div>
+
+      <SessionList
+        sessions={sessions}
+        perspective="mentee"
+        emptyUpcoming={
+          <EmptyState
+            icon={<CalendarCheck className="size-5" />}
+            title="No upcoming sessions"
+            description="Book a 1:1 with an impact creator. You get expert advice, and a cause gets 100% of the fee."
+            action={<ButtonLink href="/mentors">Find a creator</ButtonLink>}
+          />
+        }
+        emptyPast={<EmptyState title="No past sessions yet" description="Sessions you've finished will show up here with the impact they made." />}
+      />
+    </PageContainer>
   );
 }

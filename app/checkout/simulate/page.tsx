@@ -1,9 +1,14 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { AlertCircle, ArrowLeft, CalendarDays, Clock, FlaskConical, HeartHandshake, Lock, ReceiptText, ShieldCheck } from "lucide-react";
 import { clientGetSession, clientMarkSessionPaid, clientUpdateSessionZoom } from "@/lib/client-db";
-import { CreditCard, ShieldCheck, HeartHandshake, CalendarDays, Coins } from "lucide-react";
+import { formatMoney, formatSessionDate, formatSessionTime } from "@/lib/format";
+import { Avatar, Badge, Button, ButtonLink, Card, EmptyState, PageLoader } from "@/components/ui";
+import { PageContainer } from "@/components/layout/page";
+import { CauseLogo } from "@/components/kaas/bits";
 
 function SimulateCheckoutContent() {
   const router = useRouter();
@@ -22,39 +27,31 @@ function SimulateCheckoutContent() {
     }
   }, [sessionId]);
 
-  if (!mounted) {
-    return (
-      <div className="flex items-center justify-center p-8">
-        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-violet-500" />
-      </div>
-    );
-  }
+  if (!mounted) return <PageLoader />;
 
   if (!sessionId || !session) {
     return (
-      <div className="text-center p-8 text-zinc-400">
-        <p>No active checkout session found. Redirecting to dashboard...</p>
-        <button
-          onClick={() => router.push("/dashboard/mentee")}
-          className="mt-4 inline-flex h-9 items-center justify-center rounded-lg bg-zinc-900 border border-zinc-800 px-4 text-xs font-semibold text-zinc-300 hover:text-white"
-        >
-          Go to Dashboard
-        </button>
-      </div>
+      <PageContainer className="max-w-xl">
+        <EmptyState
+          icon={<ReceiptText className="size-5" />}
+          title="No checkout in progress"
+          description="This checkout link has expired or doesn't exist. Your bookings are safe in your dashboard."
+          action={<ButtonLink href="/dashboard/mentee">Go to my bookings</ButtonLink>}
+        />
+      </PageContainer>
     );
   }
 
   if (session.status !== "PENDING") {
     return (
-      <div className="text-center p-8 text-zinc-400">
-        <p>This session is already paid or completed.</p>
-        <button
-          onClick={() => router.push("/dashboard/mentee")}
-          className="mt-4 inline-flex h-9 items-center justify-center rounded-lg bg-zinc-900 border border-zinc-800 px-4 text-xs font-semibold text-zinc-300 hover:text-white"
-        >
-          Go to Dashboard
-        </button>
-      </div>
+      <PageContainer className="max-w-xl">
+        <EmptyState
+          icon={<ShieldCheck className="size-5" />}
+          title="This booking is already paid"
+          description="Nothing more to do here. You'll find the call link in your bookings."
+          action={<ButtonLink href="/dashboard/mentee">Go to my bookings</ButtonLink>}
+        />
+      </PageContainer>
     );
   }
 
@@ -77,186 +74,135 @@ function SimulateCheckoutContent() {
       const mockZoomStartUrl = `https://zoom.us/s/${mockMeetingId}?zak=mock_token_` + crypto.randomUUID();
 
       // 3. Update Zoom details in client local storage
-      clientUpdateSessionZoom(
-        paidSession.id,
-        mockZoomLink,
-        mockZoomStartUrl,
-        mockMeetingId
-      );
+      clientUpdateSessionZoom(paidSession.id, mockZoomLink, mockZoomStartUrl, mockMeetingId);
 
-      // 4. Redirect back to mentee dashboard
-      router.push(`/dashboard/mentee?checkout=success&session=${session.id}`);
+      // 4. Small pause so the "processing" state is visible, then back to bookings
+      setTimeout(() => router.push(`/dashboard/mentee?checkout=success&session=${session.id}`), 700);
     } catch (err: any) {
-      setError(err.message || "Failed to complete simulated payment.");
+      setError(err.message || "The simulated payment didn't go through.");
       setLoading(false);
     }
   };
 
-  const priceUSD = (session.priceCents / 100).toFixed(2);
+  const amount = formatMoney(session.priceCents, session.currency);
+  const mentor = session.mentor ?? {};
+  const ngo = session.ngo ?? {};
 
   return (
-    <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-12 rounded-2xl border border-zinc-900 bg-zinc-950/40 overflow-hidden shadow-2xl relative">
-      {error && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 rounded-xl border border-red-500/30 bg-red-950/20 p-4 text-sm text-red-400 max-w-md z-50">
-          ⚠️ {error}
-        </div>
-      )}
-
-      {/* Glow accent */}
-      <div className="absolute -top-12 -left-12 h-64 w-64 rounded-full bg-violet-600/10 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-12 -right-12 h-64 w-64 rounded-full bg-rose-500/10 blur-3xl pointer-events-none" />
-
-      {/* Left Pane: Order Summary */}
-      <div className="md:col-span-5 bg-zinc-900/40 p-6 md:p-8 flex flex-col justify-between border-b md:border-b-0 md:border-r border-zinc-900 relative z-10">
-        <div className="space-y-6">
-          <div className="flex items-center gap-2">
-            <span className="rounded-full bg-zinc-800 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-400 uppercase">
-              Demo Sandbox
-            </span>
-          </div>
-
-          <div className="space-y-1">
-            <p className="text-sm font-semibold text-zinc-500">Pay & Donate</p>
-            <p className="text-4xl font-extrabold text-white font-mono">${priceUSD}</p>
-          </div>
-
-          {/* NGO info */}
-          <div className="space-y-3.5 pt-4 border-t border-zinc-900/80">
-            <div className="flex items-center gap-2 text-sm">
-              <HeartHandshake className="size-4 text-rose-500" />
-              <span className="font-bold text-zinc-300">100% to Charity</span>
-            </div>
-            <div className="rounded-xl border border-zinc-850 bg-zinc-950/30 p-3.5">
-              <p className="text-xs text-zinc-400 leading-normal">
-                Booking donation goes directly to:
-              </p>
-              <div className="flex items-center gap-1.5 mt-2">
-                <span className="text-sm">{session.ngo?.logo || "🎓"}</span>
-                <span className="text-xs font-bold text-white">{session.ngo?.name}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Session details */}
-          <div className="space-y-2 pt-4 border-t border-zinc-900/80 text-xs text-zinc-400">
-            <div className="flex items-center gap-2">
-              <CalendarDays className="size-3.5 text-violet-400" />
-              <span>
-                {new Intl.DateTimeFormat("en", {
-                  dateStyle: "medium",
-                  timeStyle: "short"
-                }).format(new Date(session.scheduledAt))}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Coins className="size-3.5 text-amber-500" />
-              <span>Mentorship session with {session.mentor?.name || session.mentor?.email}</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-8 text-[10px] text-zinc-500 flex items-center gap-1.5">
-          <ShieldCheck className="size-4 text-zinc-400 shrink-0" />
-          Stripe Connect Checkout Simulation Mode
-        </div>
-      </div>
-
-      {/* Right Pane: Payment Fields */}
-      <form
-        onSubmit={handleCheckoutSubmit}
-        className="md:col-span-7 p-6 md:p-8 space-y-6 relative z-10"
+    <PageContainer className="max-w-4xl">
+      <Link
+        href={`/book?id=${session.mentorId}`}
+        className="mb-5 inline-flex items-center gap-1.5 text-sm font-semibold text-muted transition-colors hover:text-ink"
       >
-        <h2 className="text-xl font-bold text-white flex items-center gap-2">
-          <CreditCard className="size-5 text-violet-500" />
-          Simulate Payment
-        </h2>
+        <ArrowLeft className="size-4" /> Change booking
+      </Link>
+      <h1 className="mb-6 text-[26px] font-bold text-ink sm:text-[32px]">Confirm and pay</h1>
 
-        <div className="space-y-4">
-          {/* Email Address */}
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-zinc-400">Email Address</label>
-            <input
-              type="email"
-              defaultValue={session.mentee?.email}
-              disabled
-              className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-500 cursor-not-allowed outline-none"
-            />
-          </div>
-
-          {/* Card Details Group */}
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-zinc-400">Card Information</label>
-            <div className="rounded-xl border border-zinc-900 bg-zinc-950/60 overflow-hidden divide-y divide-zinc-900">
-              {/* Card Number */}
-              <input
-                type="text"
-                placeholder="4242 4242 4242 4242"
-                defaultValue="4242 4242 4242 4242"
-                className="w-full bg-transparent p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none"
-                required
-              />
-              
-              {/* Exp / CVC */}
-              <div className="grid grid-cols-2 divide-x divide-zinc-900">
-                <input
-                  type="text"
-                  placeholder="MM / YY"
-                  defaultValue="12 / 28"
-                  className="w-full bg-transparent p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none text-center"
-                  required
-                />
-                <input
-                  type="text"
-                  placeholder="CVC"
-                  defaultValue="123"
-                  className="w-full bg-transparent p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none text-center"
-                  required
-                />
-              </div>
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 md:items-start">
+        {/* Order summary */}
+        <Card padding="none">
+          <div className="flex items-center gap-3.5 border-b border-line p-5 sm:p-6">
+            <Avatar name={mentor.name} size="md" />
+            <div className="min-w-0">
+              <p className="truncate text-base font-bold text-ink">{mentor.serviceTitle || "1:1 mentorship call"}</p>
+              <p className="truncate text-[13px] text-muted">with {mentor.name || mentor.email}</p>
             </div>
           </div>
-
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-zinc-400">Name on Card</label>
-            <input
-              type="text"
-              name="cardholderName"
-              placeholder="Name on Card"
-              defaultValue={session.mentee?.name || "Peter Parker"}
-              className="w-full rounded-xl border border-zinc-900 bg-zinc-950/60 p-3 text-sm text-zinc-200 placeholder-zinc-700 outline-none focus:border-zinc-800"
-              required
-            />
+          <dl className="space-y-3 p-5 text-sm sm:p-6">
+            <div className="flex items-center justify-between gap-3">
+              <dt className="flex items-center gap-2 text-muted">
+                <CalendarDays className="size-4" /> Date
+              </dt>
+              <dd className="font-semibold text-ink">{formatSessionDate(session.scheduledAt)}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <dt className="flex items-center gap-2 text-muted">
+                <Clock className="size-4" /> Time
+              </dt>
+              <dd className="font-semibold text-ink">
+                {formatSessionTime(session.scheduledAt)} · {mentor.durationMins ?? 60} min
+              </dd>
+            </div>
+            {session.notes && (
+              <div className="rounded-control bg-cream p-3 text-[13px] leading-relaxed text-ink-soft">“{session.notes}”</div>
+            )}
+          </dl>
+          <div className="border-t border-line p-5 sm:p-6">
+            <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-subtle">Where your money goes</p>
+            <div className="flex items-center gap-3">
+              <CauseLogo logo={ngo.logo} size="sm" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-ink">{ngo.name}</p>
+                <p className="text-xs text-muted">Settled directly · 80G receipt</p>
+              </div>
+              <Badge tone="mint">100%</Badge>
+            </div>
           </div>
-        </div>
+        </Card>
 
-        {/* Sandbox Warning Banner */}
-        <div className="rounded-xl border border-amber-950/40 bg-amber-950/10 p-4 text-[11px] text-amber-300/80 leading-normal">
-          <strong>Stripe sandbox mode active.</strong> No real money will be charged. Clicking the button below simulates a successful Stripe payment callback.
-        </div>
+        {/* Payment */}
+        <form onSubmit={handleCheckoutSubmit}>
+          <Card padding="none">
+            <div className="p-5 sm:p-6">
+              <dl className="space-y-2.5 text-sm">
+                <div className="flex justify-between">
+                  <dt className="text-muted">Session fee</dt>
+                  <dd className="font-medium text-ink">{amount}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-muted">Creator keeps</dt>
+                  <dd className="font-medium text-ink">{formatMoney(0, session.currency)}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="flex items-center gap-1.5 text-muted">
+                    <HeartHandshake className="size-3.5 text-coral" /> Donated to {ngo.name?.split(" ")[0] ?? "cause"}
+                  </dt>
+                  <dd className="font-medium text-ink">{amount}</dd>
+                </div>
+                <div className="flex justify-between border-t border-line pt-3 text-base">
+                  <dt className="font-bold text-ink">Total</dt>
+                  <dd className="font-bold text-ink">{amount}</dd>
+                </div>
+              </dl>
 
-        {/* Submit button */}
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-rose-500 px-6 font-semibold text-white shadow-lg hover:brightness-110 active:scale-[0.98] transition cursor-pointer disabled:opacity-50"
-        >
-          {loading ? "Processing..." : `Pay and Donate $${priceUSD}`}
-        </button>
-      </form>
-    </div>
+              <div className="mt-5 flex items-start gap-2.5 rounded-control border border-butter-ink/15 bg-butter p-3.5">
+                <FlaskConical className="mt-0.5 size-4 shrink-0 text-butter-ink" />
+                <p className="text-[13px] leading-relaxed text-butter-ink">
+                  <span className="font-semibold">Demo checkout.</span> No card needed and no money moves. In production this step
+                  is Stripe Connect, paying out straight to the NGO's account.
+                </p>
+              </div>
+
+              {error && (
+                <p className="mt-4 flex items-start gap-2 rounded-control bg-[#fdecec] px-3.5 py-3 text-[13px] font-medium text-danger" role="alert">
+                  <AlertCircle className="mt-0.5 size-4 shrink-0" /> {error}
+                </p>
+              )}
+
+              <Button type="submit" size="lg" block className="mt-5" disabled={loading}>
+                {loading ? (
+                  <>
+                    <span className="size-4 animate-spin rounded-full border-2 border-white/30 border-t-white" /> Processing…
+                  </>
+                ) : (
+                  <>
+                    <Lock className="size-4" /> Pay {amount}
+                  </>
+                )}
+              </Button>
+              <p className="mt-3 text-center text-xs text-muted">You'll get the video call link right after paying.</p>
+            </div>
+          </Card>
+        </form>
+      </div>
+    </PageContainer>
   );
 }
 
 export default function SimulateCheckoutPage() {
   return (
-    <Suspense fallback={
-      <main className="min-h-screen bg-zinc-950 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-violet-500" />
-      </main>
-    }>
-      <main className="min-h-screen bg-zinc-950 text-zinc-100 flex items-center justify-center p-4">
-        <SimulateCheckoutContent />
-      </main>
+    <Suspense fallback={<PageLoader />}>
+      <SimulateCheckoutContent />
     </Suspense>
   );
 }
