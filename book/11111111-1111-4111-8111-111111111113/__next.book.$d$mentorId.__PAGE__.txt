@@ -2,5 +2,5 @@
 2:I[86303,["/KAAS/_next/static/chunks/0bxafqnuur~-1.js","/KAAS/_next/static/chunks/0d3shmwh5_nmn.js","/KAAS/_next/static/chunks/0fsuj27v2y3v0.js","/KAAS/_next/static/chunks/0waq-8skxvxde.js"],"BookMentorClientPage"]
 3:I[97367,["/KAAS/_next/static/chunks/0bxafqnuur~-1.js","/KAAS/_next/static/chunks/0d3shmwh5_nmn.js","/KAAS/_next/static/chunks/0fsuj27v2y3v0.js"],"OutletBoundary"]
 4:"$Sreact.suspense"
-0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"mentorId":"11111111-1111-4111-8111-111111111113"}],[["$","script","script-0",{"src":"/KAAS/_next/static/chunks/0waq-8skxvxde.js","async":true}]],["$","$L3",null,{"children":["$","$4",null,{"name":"Next.MetadataOutlet","children":"$@5"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"UXuc6YWIGgBOZ6Qrsl26S"}
+0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"mentorId":"11111111-1111-4111-8111-111111111113"}],[["$","script","script-0",{"src":"/KAAS/_next/static/chunks/0waq-8skxvxde.js","async":true}]],["$","$L3",null,{"children":["$","$4",null,{"name":"Next.MetadataOutlet","children":"$@5"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"4ek6OxKDpEsN5xKT6l8VU"}
 5:null
