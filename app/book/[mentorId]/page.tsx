@@ -1,11 +1,8 @@
 import { BookMentorClientPage } from "@/components/book/book-mentor-client";
+import { SEED_MENTOR_IDS } from "@/lib/seed-data";
 
 export function generateStaticParams() {
-  return [
-    { mentorId: "11111111-1111-4111-8111-111111111111" },
-    { mentorId: "11111111-1111-4111-8111-111111111112" },
-    { mentorId: "11111111-1111-4111-8111-111111111113" }
-  ];
+  return SEED_MENTOR_IDS.map((mentorId) => ({ mentorId }));
 }
 
 interface BookPageProps {

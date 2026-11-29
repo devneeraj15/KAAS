@@ -1,14 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { Search, Users } from "lucide-react";
 import { clientGetMentors, clientGetNgos } from "@/lib/client-db";
-import { GraduationCap } from "lucide-react";
+import { cn } from "@/lib/cn";
+import { BRAND } from "@/lib/brand";
+import { Badge, ButtonLink, EmptyState, Input, PageLoader } from "@/components/ui";
+import { PageContainer, PageHeader } from "@/components/layout/page";
+import { CreatorCard } from "@/components/kaas/creator-card";
 
-export default function MentorsPage() {
+export default function CreatorsPage() {
   const [mounted, setMounted] = useState(false);
   const [mentors, setMentors] = useState<any[]>([]);
   const [ngos, setNgos] = useState<any[]>([]);
+  const [query, setQuery] = useState("");
+  const [tag, setTag] = useState<string>("All");
 
   useEffect(() => {
     setMounted(true);
@@ -16,91 +22,93 @@ export default function MentorsPage() {
     setNgos(clientGetNgos());
   }, []);
 
-  if (!mounted) {
-    return (
-      <main className="min-h-screen bg-zinc-950 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-violet-500" />
-      </main>
-    );
-  }
+  const tags = useMemo(() => {
+    const counts = new Map<string, number>();
+    mentors.forEach((m) => (m.tags || []).forEach((t: string) => counts.set(t, (counts.get(t) || 0) + 1)));
+    return ["All", ...[...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([t]) => t)];
+  }, [mentors]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return mentors.filter((m) => {
+      const matchesTag = tag === "All" || (m.tags || []).includes(tag);
+      const haystack = [m.name, m.title, m.bio, m.serviceTitle, ...(m.tags || [])].join(" ").toLowerCase();
+      return matchesTag && (!q || haystack.includes(q));
+    });
+  }, [mentors, query, tag]);
+
+  if (!mounted) return <PageLoader />;
 
   return (
-    <main className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col items-center">
-      <section className="w-full max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
-        {/* Page Header */}
-        <header className="border-b border-zinc-900 pb-8 mb-12">
-          <p className="text-xs font-semibold uppercase tracking-wider text-violet-400">Directory</p>
-          <h1 className="mt-2 text-4xl font-extrabold text-white tracking-tight">Meet Our Mentors</h1>
-          <p className="mt-3 text-zinc-400 max-w-2xl">
-            Book a 1:1 session with verified experts. Your booking payment goes directly to our NGO partners as a donation.
-          </p>
-        </header>
+    <PageContainer>
+      <PageHeader
+        eyebrow={<Badge tone="peach">{BRAND.module} · Impact creators</Badge>}
+        title="Learn from the best. Fund what matters."
+        description="Every creator here has pledged their session earnings to a verified cause. You get the same 1:1 call, and the cause gets 100% of what you pay."
+      />
 
-        {/* Mentors Grid */}
-        {mentors.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {mentors.map((mentor) => {
-              const defaultNgo = ngos.find((n) => n.id === mentor.defaultNgoId);
+      <div className="sticky top-14 z-30 -mx-4 mb-6 border-b border-line bg-cream/90 px-4 pb-3 pt-1 backdrop-blur-md sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none lg:top-0">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-subtle" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search by skill, role or name"
+            className="rounded-full pl-10"
+            aria-label="Search creators"
+          />
+        </div>
+        <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+          {tags.map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTag(t)}
+              aria-pressed={tag === t}
+              className={cn(
+                "h-9 shrink-0 rounded-full border px-4 text-[13px] font-semibold transition-colors duration-200 cursor-pointer",
+                tag === t ? "border-ink bg-ink text-white" : "border-line-strong bg-canvas text-ink hover:border-ink"
+              )}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      </div>
 
-              return (
-                <article
-                  key={mentor.id}
-                  className="flex flex-col rounded-2xl glass-panel glass-panel-hover p-6"
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex items-center gap-4">
-                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 via-indigo-600 to-rose-500 text-white font-extrabold text-xl shadow-lg">
-                        {mentor.name.split(" ").map((n: string) => n[0]).join("")}
-                      </div>
-                      <div>
-                        <h2 className="text-lg font-bold text-white leading-tight">{mentor.name}</h2>
-                        <p className="text-xs text-zinc-400 mt-1">{mentor.title || "Industry Expert"}</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <p className="mt-6 text-sm text-zinc-400 leading-relaxed flex-1">
-                    {mentor.bio || "No biography provided yet. This mentor supports various community initiatives."}
-                  </p>
-
-                  <div className="mt-6 pt-4 border-t border-zinc-900 space-y-3">
-                    {defaultNgo && (
-                      <div className="flex items-center gap-2 text-xs text-zinc-400">
-                        <span className="text-rose-500 text-sm font-semibold">{defaultNgo.logo || "🎓"}</span>
-                        <span>Supports <strong>{defaultNgo.name}</strong></span>
-                      </div>
-                    )}
-
-                    <div className="flex items-center justify-between pt-2">
-                      <div>
-                        <span className="text-[10px] text-zinc-500 uppercase tracking-wider block">Session Price</span>
-                        <span className="text-lg font-extrabold text-white font-mono">
-                          ${(mentor.priceCents / 100).toFixed(0)} <span className="text-xs text-zinc-500 font-normal">USD</span>
-                        </span>
-                      </div>
-                      
-                      <Link
-                        href={`/book/${mentor.id}`}
-                        className="inline-flex h-10 items-center justify-center rounded-xl bg-gradient-to-r from-violet-600 to-rose-500 px-5 text-sm font-semibold text-white shadow-lg hover:brightness-110 active:scale-[0.98] transition"
-                      >
-                        Book Session
-                      </Link>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="flex flex-col items-center justify-center py-20 text-center border border-dashed border-zinc-800 rounded-2xl bg-zinc-900/10">
-            <GraduationCap className="size-12 text-zinc-600 mb-4 animate-bounce" />
-            <h3 className="text-xl font-bold text-white">No mentors available</h3>
-            <p className="text-sm text-zinc-500 mt-2 max-w-sm">
-              We are currently onboarding new mentors. Please check back later!
-            </p>
-          </div>
-        )}
-      </section>
-    </main>
+      {filtered.length > 0 ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {filtered.map((m) => (
+            <CreatorCard key={m.id} mentor={m} ngo={ngos.find((n) => n.id === m.defaultNgoId)} />
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          icon={<Users className="size-5" />}
+          title={mentors.length === 0 ? "No impact creators yet" : "No creators match that search"}
+          description={
+            mentors.length === 0
+              ? `Be the first creator to turn on ${BRAND.module} and pledge your sessions to a cause.`
+              : "Try a different skill or clear the filters."
+          }
+          action={
+            mentors.length === 0 ? (
+              <ButtonLink href="/signup?as=creator">Enable {BRAND.module}</ButtonLink>
+            ) : (
+              <button
+                type="button"
+                className="text-sm font-semibold text-coral-ink cursor-pointer"
+                onClick={() => {
+                  setQuery("");
+                  setTag("All");
+                }}
+              >
+                Clear filters
+              </button>
+            )
+          }
+        />
+      )}
+    </PageContainer>
   );
 }

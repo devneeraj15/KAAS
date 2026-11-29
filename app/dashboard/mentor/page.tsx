@@ -2,16 +2,23 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarClock, Trophy, Users, ShieldCheck } from "lucide-react";
-import { SessionCard } from "@/components/dashboard/session-card";
-import { clientGetUpcomingSessions } from "@/lib/client-db";
+import { CalendarCheck, Check, Copy, ExternalLink, HeartHandshake, Link2, Sparkles, Trophy, Wallet } from "lucide-react";
+import { clientGetAllSessions, clientGetNgo } from "@/lib/client-db";
 import { getCurrentUserClient } from "@/lib/auth";
+import { formatMoney } from "@/lib/format";
+import { BRAND } from "@/lib/brand";
+import { Badge, ButtonLink, Card, EmptyState, PageLoader, Stat } from "@/components/ui";
+import { PageContainer, PageHeader } from "@/components/layout/page";
+import { SessionList } from "@/components/dashboard/session-list";
+import { CauseLogo, Progress } from "@/components/kaas/bits";
 
 export default function MentorDashboardPage() {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [activeUser, setActiveUser] = useState<any>(null);
   const [sessions, setSessions] = useState<any[]>([]);
+  const [ngo, setNgo] = useState<any>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -20,91 +27,137 @@ export default function MentorDashboardPage() {
       router.push("/signup");
       return;
     }
-    
+
     if (user.role !== "MENTOR") {
       router.push("/dashboard/mentee");
       return;
     }
-    
+
     setActiveUser(user);
-    setSessions(clientGetUpcomingSessions(user.id, "MENTOR"));
+    setSessions(clientGetAllSessions(user.id, "MENTOR"));
+    setNgo(user.defaultNgoId ? clientGetNgo(user.defaultNgoId) : null);
   }, [router]);
 
-  if (!mounted || !activeUser) {
-    return (
-      <main className="min-h-screen bg-zinc-950 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-violet-500" />
-      </main>
-    );
-  }
+  if (!mounted || !activeUser) return <PageLoader />;
 
-  // Calculate totals
+  // Karma is awarded at ₹1 = 1 point when a booking is paid, so it doubles as "raised".
   const totalKarma = activeUser.karma_points || 0;
-  const activeSessionsCount = sessions.filter((s) => s.status === "PAID").length;
+  const now = Date.now();
+  const activeSessionsCount = sessions.filter((s) => s.status === "PAID" && s.scheduledAt.getTime() >= now).length;
   const pendingSessionsCount = sessions.filter((s) => s.status === "PENDING").length;
+  const delivered = (activeUser.sessionsCompleted || 0) + sessions.filter((s) => s.status === "COMPLETED").length;
+  const handle = activeUser.handle || activeUser.name?.toLowerCase().replace(/[^a-z0-9]/g, "") || "you";
+  const profileUrl = `${BRAND.host}.io/${handle}`;
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(`https://${profileUrl}`);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   return (
-    <main className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col items-center">
-      <section className="w-full max-w-6xl px-4 py-12 sm:px-6 lg:px-8 space-y-10">
-        {/* Dashboard Header */}
-        <header className="flex flex-wrap items-end justify-between gap-6 border-b border-zinc-900 pb-8">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-violet-400">Mentor Space</p>
-            <h1 className="mt-2 text-4xl font-extrabold text-white tracking-tight">Mentorship Dashboard</h1>
-            <p className="mt-2 text-sm text-zinc-400">
-              Review upcoming bookings, start meetings as a Zoom host, and track your global impact.
+    <PageContainer>
+      <PageHeader
+        eyebrow={<Badge tone="peach">{BRAND.module} · My impact</Badge>}
+        title={`Welcome back, ${activeUser.name?.split(" ")[0] ?? "creator"}`}
+        description="Your bookings, your karma, and the cause your sessions fund."
+        actions={
+          <ButtonLink href={`/book?id=${activeUser.id}`} variant="secondary">
+            <ExternalLink className="size-4" /> View booking page
+          </ButtonLink>
+        }
+      />
+
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <Stat label="Raised for causes" value={formatMoney(totalKarma * 100, "inr")} hint="Paid straight to your NGO" icon={<HeartHandshake className="size-4" />} iconTone="bg-coral-soft text-coral" />
+        <Stat label="Karma points" value={totalKarma.toLocaleString("en-IN")} hint="1 point for every ₹1 raised" icon={<Trophy className="size-4" />} iconTone="bg-butter text-butter-ink" />
+        <Stat label="Upcoming" value={activeSessionsCount} hint={`${pendingSessionsCount} awaiting payment`} icon={<CalendarCheck className="size-4" />} iconTone="bg-mint text-mint-ink" />
+        <Stat label="Sessions delivered" value={delivered.toLocaleString("en-IN")} hint="All time" icon={<Sparkles className="size-4" />} iconTone="bg-lavender text-lavender-ink" />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
+        <SessionList
+          sessions={sessions}
+          perspective="mentor"
+          emptyUpcoming={
+            <EmptyState
+              icon={<CalendarCheck className="size-5" />}
+              title="No upcoming bookings yet"
+              description="Share your booking page on LinkedIn or in your bio. Impact sessions tend to convert faster than paid ones."
+              action={<ButtonLink href={`/book?id=${activeUser.id}`}>Preview my page</ButtonLink>}
+            />
+          }
+          emptyPast={<EmptyState title="No past sessions yet" description="Completed sessions and the impact they made will show up here." />}
+        />
+
+        <aside className="space-y-4">
+          <Card>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-subtle">Your cause</p>
+            {ngo ? (
+              <>
+                <div className="mt-3 flex items-center gap-3">
+                  <CauseLogo logo={ngo.logo} />
+                  <div className="min-w-0">
+                    <p className="truncate text-[15px] font-bold text-ink">{ngo.name}</p>
+                    {ngo.category && <p className="text-xs text-muted">{ngo.category}</p>}
+                  </div>
+                </div>
+                <div className="mt-4">
+                  <div className="mb-1.5 flex justify-between text-xs text-muted">
+                    <span>{formatMoney(ngo.totalRaisedCents || 0, "inr", { compact: true })} raised</span>
+                    {ngo.goalCents ? <span>Goal {formatMoney(ngo.goalCents, "inr", { compact: true })}</span> : null}
+                  </div>
+                  <Progress value={ngo.totalRaisedCents || 0} max={ngo.goalCents || ngo.totalRaisedCents || 1} />
+                  {totalKarma > 0 && ngo.totalRaisedCents > 0 && (
+                    <p className="mt-2 text-xs text-muted">
+                      You've funded <span className="font-semibold text-ink">{Math.min(100, Math.round(((totalKarma * 100) / ngo.totalRaisedCents) * 100))}%</span> of it.
+                    </p>
+                  )}
+                </div>
+              </>
+            ) : (
+              <p className="mt-2 text-sm text-muted">You haven't picked a cause yet.</p>
+            )}
+          </Card>
+
+          <Card tone="cream">
+            <div className="flex items-center gap-2">
+              <Link2 className="size-4 text-coral" />
+              <p className="text-sm font-bold text-ink">Share your impact page</p>
+            </div>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
+              Add the {BRAND.module} badge to your bio. Followers can see where their booking money goes before they pay.
             </p>
-          </div>
-
-          {/* Quick Metrics */}
-          <div className="flex flex-wrap gap-3">
-            {/* Karma Points */}
-            <div className="rounded-xl border border-zinc-900 bg-zinc-950/40 p-4 min-w-[150px] flex flex-col justify-between relative overflow-hidden group">
-              <div className="absolute top-0 right-0 h-16 w-16 bg-amber-500/5 rounded-full blur-xl pointer-events-none" />
-              <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider flex items-center gap-1.5">
-                <Trophy className="size-3.5 text-amber-500" />
-                Karma Points
-              </span>
-              <span className="text-3xl font-black text-white font-mono mt-1.5">{totalKarma}</span>
+            <div className="mt-3 flex items-center gap-2 rounded-full border border-line-strong bg-canvas py-1 pl-4 pr-1">
+              <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{profileUrl}</span>
+              <button
+                type="button"
+                onClick={copyLink}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-ink px-3 text-xs font-semibold text-white transition-colors hover:bg-ink-soft cursor-pointer"
+              >
+                {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                {copied ? "Copied" : "Copy"}
+              </button>
             </div>
+          </Card>
 
-            {/* Confirmed Hosted Sessions */}
-            <div className="rounded-xl border border-zinc-900 bg-zinc-950/40 p-4 min-w-[120px] flex flex-col justify-between">
-              <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider flex items-center gap-1.5">
-                <ShieldCheck className="size-3.5 text-emerald-500" />
-                Confirmed
+          {pendingSessionsCount > 0 && (
+            <Card padding="sm" className="flex items-center gap-3">
+              <span className="inline-flex size-9 items-center justify-center rounded-full bg-butter text-butter-ink">
+                <Wallet className="size-4" />
               </span>
-              <span className="text-2xl font-extrabold text-white font-mono mt-1.5">{activeSessionsCount}</span>
-            </div>
-
-            {/* Pending payment sessions */}
-            <div className="rounded-xl border border-zinc-900 bg-zinc-950/40 p-4 min-w-[120px] flex flex-col justify-between">
-              <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider flex items-center gap-1.5">
-                <Users className="size-3.5 text-zinc-500" />
-                Pending
-              </span>
-              <span className="text-2xl font-extrabold text-white font-mono mt-1.5">{pendingSessionsCount}</span>
-            </div>
-          </div>
-        </header>
-
-        {/* Sessions list */}
-        {sessions.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {sessions.map((session) => (
-              <SessionCard key={session.id} session={session} perspective="mentor" />
-            ))}
-          </div>
-        ) : (
-          <div className="flex flex-col items-center justify-center py-20 text-center border border-dashed border-zinc-800 rounded-2xl bg-zinc-900/10">
-            <CalendarClock className="size-12 text-zinc-600 mb-4 animate-pulse" />
-            <h3 className="text-xl font-bold text-white">No upcoming sessions</h3>
-            <p className="text-sm text-zinc-500 mt-2 max-w-sm">
-              Your booked and confirmed sessions will appear here. Share your profile with prospective mentees to schedule slots.
-            </p>
-          </div>
-        )}
-      </section>
-    </main>
+              <p className="text-[13px] text-muted">
+                <span className="font-semibold text-ink">{pendingSessionsCount} booking{pendingSessionsCount > 1 ? "s" : ""}</span> waiting for the
+                booker to pay. The slot stays held until they do.
+              </p>
+            </Card>
+          )}
+        </aside>
+      </div>
+    </PageContainer>
   );
 }

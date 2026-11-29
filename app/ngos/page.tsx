@@ -1,86 +1,72 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { clientGetNgos } from "@/lib/client-db";
-import { ShieldCheck, Landmark } from "lucide-react";
+import { HeartHandshake, Plus, ShieldCheck } from "lucide-react";
+import { clientGetMentors, clientGetNgos } from "@/lib/client-db";
+import { formatMoney } from "@/lib/format";
+import { BRAND } from "@/lib/brand";
+import { Badge, ButtonLink, Card, EmptyState, PageLoader } from "@/components/ui";
+import { PageContainer, PageHeader } from "@/components/layout/page";
+import { CauseCard } from "@/components/kaas/cause-card";
 
-export default function NgosPage() {
+export default function CausesPage() {
   const [mounted, setMounted] = useState(false);
   const [ngos, setNgos] = useState<any[]>([]);
+  const [mentors, setMentors] = useState<any[]>([]);
 
   useEffect(() => {
     setMounted(true);
     setNgos(clientGetNgos());
+    setMentors(clientGetMentors());
   }, []);
 
-  if (!mounted) {
-    return (
-      <main className="min-h-screen bg-zinc-950 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-violet-500" />
-      </main>
-    );
-  }
+  if (!mounted) return <PageLoader />;
+
+  const total = ngos.reduce((acc, n) => acc + (n.totalRaisedCents || 0), 0);
+  const sorted = [...ngos].sort((a, b) => (b.totalRaisedCents || 0) - (a.totalRaisedCents || 0));
 
   return (
-    <main className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col items-center">
-      <section className="w-full max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
-        {/* Page Header */}
-        <header className="border-b border-zinc-900 pb-8 mb-12">
-          <p className="text-xs font-semibold uppercase tracking-wider text-rose-500">Charity partners</p>
-          <h1 className="mt-2 text-4xl font-extrabold text-white tracking-tight">NGO Directory</h1>
-          <p className="mt-3 text-zinc-400 max-w-2xl">
-            Meet the non-profit organizations we partner with. Every dollar spent on mentorship is routed directly to these foundations via secure Stripe Connect transfers.
-          </p>
-        </header>
+    <PageContainer>
+      <PageHeader
+        eyebrow={<Badge tone="mint">{BRAND.module} · Causes</Badge>}
+        title="Verified causes"
+        description="Every NGO is checked for 80G, 12A and NGO Darpan registration before it can receive KAAS funds. Money settles straight to the NGO, never through the creator."
+        actions={
+          <ButtonLink href="/signup?as=ngo" variant="secondary">
+            <Plus className="size-4" /> Register a cause
+          </ButtonLink>
+        }
+      />
 
-        {/* NGOs Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {ngos.map((ngo) => {
-            const raisedUSD = ((ngo.totalRaisedCents || 0) / 100).toLocaleString("en-US", {
-              style: "currency",
-              currency: "USD",
-              maximumFractionDigits: 0
-            });
-
-            return (
-              <article
-                key={ngo.id}
-                className="flex flex-col justify-between rounded-2xl glass-panel glass-panel-hover p-6"
-              >
-                <div>
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-zinc-900 border border-zinc-800 text-3xl shadow-md">
-                    {ngo.logo || "🎓"}
-                  </div>
-                  
-                  <h2 className="text-xl font-bold text-white mt-6 leading-tight">{ngo.name}</h2>
-                  
-                  <p className="text-xs font-mono text-zinc-500 mt-2 flex items-center gap-1.5">
-                    <ShieldCheck className="size-3.5 text-emerald-500" />
-                    Tax ID: {ngo.tax_id}
-                  </p>
-
-                  <p className="mt-4 text-sm text-zinc-400 leading-relaxed">
-                    {ngo.description || "Verified partner NGO supporting global impact."}
-                  </p>
-                </div>
-
-                <div className="mt-8 pt-4 border-t border-zinc-900/80 flex items-center justify-between">
-                  <div>
-                    <span className="text-[10px] text-zinc-500 uppercase tracking-wider block">Raised to date</span>
-                    <span className="text-xl font-extrabold text-white font-mono bg-gradient-to-r from-emerald-400 to-teal-400 bg-clip-text text-transparent">
-                      {raisedUSD}
-                    </span>
-                  </div>
-                  <div className="inline-flex h-8 items-center gap-1 rounded-full bg-zinc-900 border border-zinc-800 px-3 text-[10px] font-semibold text-zinc-400 font-mono">
-                    <Landmark className="size-3 text-zinc-500" />
-                    CONNECTED
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+      <Card tone="cream" padding="sm" className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="flex items-center gap-3">
+          <span className="inline-flex size-10 items-center justify-center rounded-full bg-coral-soft text-coral">
+            <HeartHandshake className="size-5" />
+          </span>
+          <div>
+            <p className="text-[13px] text-muted">Raised through {BRAND.module} so far</p>
+            <p className="text-xl font-bold text-ink">{formatMoney(total, "inr")}</p>
+          </div>
         </div>
-      </section>
-    </main>
+        <p className="flex items-center gap-1.5 text-xs text-muted">
+          <ShieldCheck className="size-4 text-mint-ink" /> {ngos.length} verified causes · 80G tax receipts for donors
+        </p>
+      </Card>
+
+      {sorted.length > 0 ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {sorted.map((ngo) => (
+            <CauseCard key={ngo.id} ngo={ngo} creators={mentors.filter((m) => m.defaultNgoId === ngo.id)} />
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          icon={<HeartHandshake className="size-5" />}
+          title="No causes registered yet"
+          description="Register a verified NGO so creators can start pledging their sessions to it."
+          action={<ButtonLink href="/signup?as=ngo">Register a cause</ButtonLink>}
+        />
+      )}
+    </PageContainer>
   );
 }

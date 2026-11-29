@@ -1,44 +1,140 @@
 @import "tailwindcss";
 
-:root {
-  color-scheme: dark;
+/* ==========================================================================
+   Topmate design tokens
+   --------------------------------------------------------------------------
+   Every value is exposed as a Tailwind v4 theme variable, so each token is
+   available both as a utility (bg-cream, text-ink, border-line, rounded-card,
+   shadow-lift, bg-mint text-mint-ink ...) and as a CSS var (var(--color-ink)).
+   ========================================================================== */
+@theme {
+  /* Typography */
+  --font-sans: var(--font-plus-jakarta), "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --tracking-tightest: -0.03em;
+  --tracking-heading: -0.02em;
+
+  /* Canvas */
+  --color-canvas: #ffffff;
+  --color-cream: #faf9f6;
+  --color-cream-deep: #f3f1ec;
+
+  /* Ink (text + primary CTA) */
+  --color-ink: #141414;
+  --color-ink-soft: #2b2b2b;
+  --color-muted: #666666; /* 5.7:1 on white */
+  --color-subtle: #8a8a8a; /* captions, placeholders only */
+
+  /* Lines */
+  --color-line: #ebebeb;
+  --color-line-strong: #dcdcdc;
+
+  /* Brand accent: use sparingly (active states, badges, key highlights) */
+  --color-coral: #e8503a; /* fills, icons, large text */
+  --color-coral-hover: #d4432e;
+  --color-coral-ink: #c13a25; /* coral text under 18px: 4.9:1 on white */
+  --color-coral-soft: #fdeeea;
+
+  /* Soft tints: pill / badge background + matching readable text */
+  --color-peach: #ffeadf;
+  --color-peach-ink: #a8481f;
+  --color-mint: #dff5e9;
+  --color-mint-ink: #1d6f47;
+  --color-lavender: #ece9fd;
+  --color-lavender-ink: #5644c4;
+  --color-butter: #fff3c9;
+  --color-butter-ink: #7d5f00;
+  --color-sky: #e3f0fd;
+  --color-sky-ink: #1e5ca3;
+
+  /* Status */
+  --color-success: #1d9e5b;
+  --color-warning: #d98a00;
+  --color-danger: #d93a3a;
+
+  /* Radii */
+  --radius-card: 20px;
+  --radius-card-lg: 24px;
+  --radius-control: 12px;
+
+  /* Elevation: hairline borders do the work, shadows stay faint */
+  --shadow-card: 0 1px 2px rgb(20 20 20 / 0.04);
+  --shadow-lift: 0 12px 32px -12px rgb(20 20 20 / 0.14), 0 2px 6px -2px rgb(20 20 20 / 0.05);
+  --shadow-pop: 0 24px 56px -16px rgb(20 20 20 / 0.22);
+  --shadow-focus: 0 0 0 3px rgb(232 80 58 / 0.18);
+
+  /* Motion */
+  --ease-soft: cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-fade-up: fade-up 0.45s var(--ease-soft) both;
+  --animate-pop-in: pop-in 0.22s var(--ease-soft) both;
+  --animate-fade-in: fade-in 0.2s ease-out both;
+  --animate-sheet-up: sheet-up 0.32s var(--ease-soft) both;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes sheet-up {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: scale(0.97); }
+    to { opacity: 1; transform: none; }
+  }
 }
 
-body {
-  margin: 0;
-  min-height: 100vh;
-  background: #030303; /* Deep solid black for maximum premium contrast */
-  color: #f4f4f5; /* zinc-100 */
-  font-family: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
-}
+@layer base {
+  :root {
+    color-scheme: light;
+  }
 
-a {
-  color: inherit;
-  text-decoration: none;
-}
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-tap-highlight-color: transparent;
+  }
 
-button,
-input,
-textarea,
-select {
-  font: inherit;
-}
+  h1, h2, h3, h4 {
+    letter-spacing: var(--tracking-heading);
+  }
 
-/* Glassmorphism gradient styling classes */
-.glass-panel {
-  background: rgba(10, 10, 10, 0.4);
-  backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
-}
+  ::selection {
+    background: var(--color-coral-soft);
+    color: var(--color-ink);
+  }
 
-.glass-panel-hover {
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-}
+  :focus-visible {
+    outline: 2px solid var(--color-coral);
+    outline-offset: 2px;
+  }
 
-.glass-panel-hover:hover {
-  transform: translateY(-2px);
-  border-color: rgba(167, 139, 250, 0.15); /* light violet */
-  background: rgba(15, 15, 15, 0.6);
-  box-shadow: 0 12px 40px 0 rgba(139, 92, 246, 0.05);
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* Resets live inside the base layer so utilities (text-white etc.) win. */
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
 }
