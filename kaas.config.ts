@@ -14,18 +14,23 @@ export const kaasConfig = {
     tagline: "Turn every session into social impact"
   },
 
-  /** The host platform KAAS is embedded in. All fields are optional. */
+  /**
+   * The host platform KAAS is embedded in. All fields are optional.
+   * Shipped as "DemoMentors", a fictional sample platform, so the demo is
+   * self-explanatory. Replace these values (or blank them for a neutral,
+   * unbranded product) to white-label for a real partner.
+   */
   platform: {
-    /** Shown as "KAAS on <name>" and in the footer. Empty = no partner name. */
-    name: "",
+    /** Shown as "KAAS on <name>". Empty = no partner name. */
+    name: "DemoMentors",
     /** Text wordmark in the top-left. Falls back to product.shortName. */
-    logoText: "",
+    logoText: "DemoMentors",
     /** Optional logo image URL (takes precedence over logoText). */
     logoUrl: "",
     /** Host profile URL pattern shown to experts, e.g. "example.com" => example.com/<handle>. Empty hides it. */
-    profileUrlBase: "",
+    profileUrlBase: "demomentors.example",
     /** Labels of the host's own sections, drawn as non-clickable context in the demo sidebar. Empty hides the block. */
-    hostNav: [] as string[]
+    hostNav: ["Home", "Bookings", "Services", "Payments"] as string[]
   },
 
   /** Brand colours. Hex values; the UI derives hover/soft states from these. */
@@ -49,12 +54,12 @@ export const kaasConfig = {
 
   /** Marketing copy that partners most often change. {product} and {platform} are filled in. */
   copy: {
-    heroBadge: "New: {product}",
+    heroBadge: "New on {platform}",
     heroBody:
       "{product} lets {experts} send their session earnings to a verified cause in one tap. {Attendees} book the same 1:1 calls they already love, and every booking becomes public impact they can share.",
     whyEyebrow: "Why {product}",
     whyTitle: "Built to grow your community",
-    footer: "{product} · {productLong}."
+    footer: "{product} · {productLong}. Shown here on DemoMentors, a fictional sample platform."
   }
 };
 

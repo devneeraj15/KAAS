@@ -56,7 +56,8 @@ export const VOCAB = {
 } as const;
 
 export const COPY = {
-  heroBadge: fill(kaasConfig.copy.heroBadge),
+  // With no platform configured, "New on {platform}" falls back to the product name.
+  heroBadge: BRAND.hasPlatform ? fill(kaasConfig.copy.heroBadge) : `New: ${product.shortName}`,
   heroBody: fill(kaasConfig.copy.heroBody),
   whyEyebrow: fill(kaasConfig.copy.whyEyebrow),
   whyTitle: fill(kaasConfig.copy.whyTitle),

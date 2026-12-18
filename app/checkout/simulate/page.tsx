@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, ArrowLeft, CalendarDays, Clock, FlaskConical, HeartHandshake, Lock, ReceiptText, ShieldCheck } from "lucide-react";
 import { clientGetSession, clientMarkSessionPaid, clientUpdateSessionZoom } from "@/lib/client-db";
+import { demoEventFromSession, runDemoEvent } from "@/lib/demo-core";
 import { formatMoney, formatSessionDate, formatSessionTime } from "@/lib/format";
 import { Avatar, Badge, Button, ButtonLink, Card, EmptyState, PageLoader } from "@/components/ui";
 import { PageContainer } from "@/components/layout/page";
@@ -56,26 +57,22 @@ function SimulateCheckoutContent() {
     );
   }
 
-  const handleCheckoutSubmit = (e: React.FormEvent) => {
+  const handleCheckoutSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setLoading(true);
 
     try {
       // 1. Mark session paid in client local storage
-      const paidSession = clientMarkSessionPaid(
-        session.id,
-        `cs_sim_${crypto.randomUUID().slice(0, 8)}`,
-        `pi_sim_${crypto.randomUUID().slice(0, 8)}`
-      );
+      const paymentId = `pi_sim_${crypto.randomUUID().slice(0, 8)}`;
+      const paidSession = clientMarkSessionPaid(session.id, `cs_sim_${crypto.randomUUID().slice(0, 8)}`, paymentId);
 
-      // 2. Generate mock Zoom links
-      const mockMeetingId = Math.floor(Math.random() * 10000000000).toString();
-      const mockZoomLink = `https://zoom.us/j/${mockMeetingId}`;
-      const mockZoomStartUrl = `https://zoom.us/s/${mockMeetingId}?zak=mock_token_` + crypto.randomUUID();
+      // 2. Run the same core flow a partner's webhook triggers: verify the NGO,
+      //    pay out (simulated), create the call link, build both impact cards.
+      const record = await runDemoEvent(demoEventFromSession(paidSession, paymentId), paidSession.id);
 
-      // 3. Update Zoom details in client local storage
-      clientUpdateSessionZoom(paidSession.id, mockZoomLink, mockZoomStartUrl, mockMeetingId);
+      // 3. Store the call link on the demo session
+      clientUpdateSessionZoom(paidSession.id, record.meeting!.joinUrl, record.meeting!.hostUrl ?? record.meeting!.joinUrl, record.meeting!.id);
 
       // 4. Small pause so the "processing" state is visible, then back to bookings
       setTimeout(() => router.push(`/dashboard/mentee?checkout=success&session=${session.id}`), 700);

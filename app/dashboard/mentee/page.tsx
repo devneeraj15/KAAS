@@ -6,7 +6,8 @@ import { CalendarCheck, CalendarClock, Check, Copy, HeartHandshake, PartyPopper,
 import { clientGetAllSessions } from "@/lib/client-db";
 import { getCurrentUserClient } from "@/lib/auth";
 import { formatMoney, formatSessionDate, formatSessionTime } from "@/lib/format";
-import { BRAND, VOCAB, COPY } from "@/lib/kaas-config";
+import { BRAND, VOCAB } from "@/lib/kaas-config";
+import { loadDemoImpact } from "@/lib/demo-core";
 import { Badge, Button, ButtonLink, EmptyState, PageLoader, Stat } from "@/components/ui";
 import { PageContainer, PageHeader } from "@/components/layout/page";
 import { SessionList } from "@/components/dashboard/session-list";
@@ -48,9 +49,12 @@ export default function MenteeDashboardPage() {
   const pendingCount = sessions.filter((s) => s.status === "PENDING").length;
   const causes = new Set(sessions.filter((s) => s.status !== "PENDING").map((s) => s.ngoId)).size;
 
-  const shareText = justBooked
-    ? `I just booked a session with ${justBooked.mentor?.name} ${BRAND.platformName ? ` on ${BRAND.platformName}` : ""} through ${BRAND.moduleLong}, and 100% of it (${formatMoney(justBooked.priceCents, justBooked.currency)}) goes to ${justBooked.ngo?.name}. Learning + impact 🙌`
-    : "";
+  const impact = justBooked ? loadDemoImpact(justBooked.id) : null;
+  const shareText = impact
+    ? impact.cards.attendee.shareText
+    : justBooked
+      ? `I just booked a session with ${justBooked.mentor?.name}${BRAND.platformName ? ` on ${BRAND.platformName}` : ""} through ${BRAND.moduleLong}, and 100% of it (${formatMoney(justBooked.priceCents, justBooked.currency)}) goes to ${justBooked.ngo?.name}. Learning + impact 🙌`
+      : "";
 
   const copyShare = async () => {
     try {

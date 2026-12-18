@@ -10,6 +10,7 @@ import {
   LayoutGrid,
   MessageSquareQuote,
   Package,
+  Plug,
   RotateCcw,
   Settings2,
   Sparkles,
@@ -20,6 +21,7 @@ import {
 import { getCurrentUserClient, resetActiveUsersClient, setMockRoleClient } from "@/lib/auth";
 import { clientResetDemoData } from "@/lib/client-db";
 import { BRAND, VOCAB, COPY } from "@/lib/kaas-config";
+import { clearDemoImpact } from "@/lib/demo-core";
 import { cn } from "@/lib/cn";
 import { Avatar, Badge, Modal, Tabs } from "@/components/ui";
 
@@ -75,6 +77,7 @@ function kaasItems(role: Role): KaasItem[] {
     { label: "Overview", href: "/", icon: Home },
     { label: `Impact ${VOCAB.experts}`, mobileLabel: VOCAB.Experts, href: "/mentors", icon: Users },
     { label: "Causes", href: "/ngos", icon: HeartHandshake },
+    { label: "For platforms", href: "/partners", icon: Plug },
     role === "MENTOR"
       ? { label: "My impact", mobileLabel: "Impact", href: "/dashboard/mentor", icon: Sparkles }
       : { label: "My bookings", mobileLabel: "Bookings", href: "/dashboard/mentee", icon: CalendarCheck }
@@ -129,6 +132,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const resetDemo = () => {
     clientResetDemoData();
+    clearDemoImpact();
     resetActiveUsersClient();
     window.location.reload();
   };
