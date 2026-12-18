@@ -12,7 +12,7 @@ export interface MockUser {
   bio?: string;
   defaultNgoId?: string;
   priceCents: number;
-  /* Optional profile fields used by the Topmate-style UI */
+  /* Optional profile fields used by the profile UI */
   handle?: string;
   location?: string;
   tags?: string[];
@@ -31,7 +31,7 @@ export interface MockNGO {
   description: string;
   logo: string;
   totalRaisedCents: number;
-  /* Optional fields used by the Topmate-style UI */
+  /* Optional fields used by the NGO UI */
   category?: string;
   city?: string;
   goalCents?: number;

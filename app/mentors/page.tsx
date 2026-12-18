@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Search, Users } from "lucide-react";
 import { clientGetMentors, clientGetNgos } from "@/lib/client-db";
 import { cn } from "@/lib/cn";
-import { BRAND } from "@/lib/brand";
+import { BRAND, VOCAB, COPY } from "@/lib/kaas-config";
 import { Badge, ButtonLink, EmptyState, Input, PageLoader } from "@/components/ui";
 import { PageContainer, PageHeader } from "@/components/layout/page";
 import { CreatorCard } from "@/components/kaas/creator-card";
@@ -42,9 +42,9 @@ export default function CreatorsPage() {
   return (
     <PageContainer>
       <PageHeader
-        eyebrow={<Badge tone="peach">{BRAND.module} · Impact creators</Badge>}
+        eyebrow={<Badge tone="peach">{BRAND.module} · Impact {VOCAB.experts}</Badge>}
         title="Learn from the best. Fund what matters."
-        description="Every creator here has pledged their session earnings to a verified cause. You get the same 1:1 call, and the cause gets 100% of what you pay."
+        description={`Every ${VOCAB.expert} here has pledged their session earnings to a verified cause. You get the same 1:1 call, and the cause gets 100% of what you pay.`}
       />
 
       <div className="sticky top-14 z-30 -mx-4 mb-6 border-b border-line bg-cream/90 px-4 pb-3 pt-1 backdrop-blur-md sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none lg:top-0">
@@ -55,7 +55,7 @@ export default function CreatorsPage() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search by skill, role or name"
             className="rounded-full pl-10"
-            aria-label="Search creators"
+            aria-label={`Search ${VOCAB.experts}`}
           />
         </div>
         <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
@@ -85,10 +85,10 @@ export default function CreatorsPage() {
       ) : (
         <EmptyState
           icon={<Users className="size-5" />}
-          title={mentors.length === 0 ? "No impact creators yet" : "No creators match that search"}
+          title={mentors.length === 0 ? `No impact ${VOCAB.experts} yet` : `No ${VOCAB.experts} match that search`}
           description={
             mentors.length === 0
-              ? `Be the first creator to turn on ${BRAND.module} and pledge your sessions to a cause.`
+              ? `Be the first ${VOCAB.expert} to turn on ${BRAND.module} and pledge your sessions to a cause.`
               : "Try a different skill or clear the filters."
           }
           action={

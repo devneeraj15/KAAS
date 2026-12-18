@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AppShell } from "@/components/layout/app-shell";
 import { Plus_Jakarta_Sans } from "next/font/google";
+import { BRAND, themeCss, VOCAB } from "@/lib/kaas-config";
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -10,8 +11,8 @@ const plusJakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "KAAS on Topmate · Karma as a Service",
-  description: "A Topmate module that lets creators route session earnings to verified causes, and lets their audience book with impact."
+  title: `${BRAND.onPlatform()} · ${BRAND.moduleLong}`,
+  description: `Route a 1:1 session fee to a verified cause chosen by the ${VOCAB.expert}, and give both sides a shareable impact card.`
 };
 
 export const viewport: Viewport = {
@@ -28,6 +29,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
+      <head>
+        <style dangerouslySetInnerHTML={{ __html: themeCss() }} />
+      </head>
       <body className={`${plusJakarta.variable} font-sans antialiased`}>
         <AppShell>{children}</AppShell>
       </body>

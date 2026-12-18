@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* ==========================================================================
-   Topmate design tokens
+   KAAS design tokens (accent and ink colours are overridden from kaas.config.ts)
    --------------------------------------------------------------------------
    Every value is exposed as a Tailwind v4 theme variable, so each token is
    available both as a utility (bg-cream, text-ink, border-line, rounded-card,

@@ -1,7 +1,7 @@
 import type { MockNGO, MockSession, MockUser } from "./mock-db";
 
 /*
- * Demo data for the KAAS x Topmate prototype.
+ * Demo data for the KAAS demo.
  * All people and organisations are fictional. Amounts are stored in the
  * smallest currency unit (paise), so `priceCents: 149900` is ₹1,499.
  */

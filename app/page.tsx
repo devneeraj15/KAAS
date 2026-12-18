@@ -15,7 +15,7 @@ import {
   UserPlus
 } from "lucide-react";
 import { clientGetMentors, clientGetNgos } from "@/lib/client-db";
-import { BRAND } from "@/lib/brand";
+import { BRAND, VOCAB, COPY } from "@/lib/kaas-config";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { Avatar, Badge, Button, ButtonLink, Card, PageLoader, Stat } from "@/components/ui";
 import { PageContainer } from "@/components/layout/page";
@@ -54,21 +54,20 @@ export default function OverviewPage() {
         <div className="relative grid grid-cols-1 gap-10 p-6 sm:p-10 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] xl:items-center xl:gap-12 xl:p-12">
           <div>
             <Badge tone="coral" className="gap-1.5">
-              <Sparkles className="size-3" /> New on {BRAND.host}
+              <Sparkles className="size-3" /> {COPY.heroBadge}
             </Badge>
             <h1 className="mt-5 text-[34px] font-extrabold leading-[1.08] tracking-tightest text-ink sm:text-5xl">
               Turn every session into <span className="text-coral">social impact</span>.
             </h1>
             <p className="mt-4 max-w-lg text-base leading-relaxed text-muted sm:text-[17px]">
-              {BRAND.module} lets creators send their session earnings to a verified cause in one tap. Followers book the same
-              1:1 calls they already love, and every booking becomes public impact they can share.
+              {COPY.heroBody}
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
               <ButtonLink href="/mentors" size="lg">
-                Explore impact creators <ArrowRight className="size-4" />
+                Explore impact {VOCAB.experts} <ArrowRight className="size-4" />
               </ButtonLink>
               <ButtonLink href="/signup?as=creator" variant="secondary" size="lg">
-                Enable {BRAND.module} on my page
+                Enable {BRAND.module} on my profile
               </ButtonLink>
             </div>
             <div className="mt-7 flex items-center gap-3">
@@ -78,13 +77,13 @@ export default function OverviewPage() {
                 ))}
               </div>
               <p className="text-[13px] leading-snug text-muted">
-                <span className="font-semibold text-ink">{mentors.length} creators</span> have already raised{" "}
+                <span className="font-semibold text-ink">{mentors.length} {VOCAB.experts}</span> have already raised{" "}
                 <span className="font-semibold text-ink">{formatMoney(totalRaised, "inr", { compact: true })}</span>
               </p>
             </div>
           </div>
 
-          {/* Product preview: a creator's booking card with the KAAS layer */}
+          {/* Product preview: an expert's booking card with the KAAS layer */}
           {hero && (
             <div className="relative mx-auto w-full max-w-sm">
               <div className="absolute -top-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-canvas px-3 py-2 text-xs font-semibold text-ink shadow-lift">
@@ -131,8 +130,8 @@ export default function OverviewPage() {
       {/* ---------------- Live impact ---------------- */}
       <section className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="Raised for causes" value={formatMoney(totalRaised, "inr", { compact: true })} hint="Settled straight to NGOs" icon={<HeartHandshake className="size-4" />} iconTone="bg-coral-soft text-coral" />
-        <Stat label="Impact sessions" value={formatNumber(totalSessions)} hint="Across all creators" icon={<CalendarCheck className="size-4" />} iconTone="bg-mint text-mint-ink" />
-        <Stat label="Impact creators" value={mentors.length} hint="Mentors, coaches, experts" icon={<UserPlus className="size-4" />} iconTone="bg-lavender text-lavender-ink" />
+        <Stat label="Impact sessions" value={formatNumber(totalSessions)} hint={`Across all ${VOCAB.experts}`} icon={<CalendarCheck className="size-4" />} iconTone="bg-mint text-mint-ink" />
+        <Stat label={`Impact ${VOCAB.experts}`} value={mentors.length} hint="Mentors, coaches, specialists" icon={<UserPlus className="size-4" />} iconTone="bg-lavender text-lavender-ink" />
         <Stat label="Verified causes" value={ngos.length} hint="80G and 12A checked" icon={<BadgeCheck className="size-4" />} iconTone="bg-sky text-sky-ink" />
       </section>
 
@@ -144,13 +143,13 @@ export default function OverviewPage() {
             {
               icon: HeartHandshake,
               tone: "bg-peach text-peach-ink",
-              title: "Creator picks a cause",
+              title: `${VOCAB.Expert} picks a cause`,
               body: "Turn on KAAS for any service and choose a verified NGO. Your page gets an impact badge right away."
             },
             {
               icon: CalendarCheck,
               tone: "bg-mint text-mint-ink",
-              title: "Audience books as usual",
+              title: `${VOCAB.Attendee} books as usual`,
               body: "Same slots, same checkout, same video call. Bookers can see exactly where their money goes."
             },
             {
@@ -172,10 +171,10 @@ export default function OverviewPage() {
         </div>
       </section>
 
-      {/* ---------------- Featured creators ---------------- */}
+      {/* ---------------- Featured experts ---------------- */}
       <section className="mt-14">
         <SectionHeading
-          eyebrow="Impact creators"
+          eyebrow={`Impact ${VOCAB.experts}`}
           title="Book a session, fund a cause"
           action={
             <Link href="/mentors" className="inline-flex items-center gap-1 text-sm font-semibold text-ink hover:text-coral-ink transition-colors">
@@ -192,26 +191,26 @@ export default function OverviewPage() {
 
       {/* ---------------- Why this is good for the platform ---------------- */}
       <section className="mt-14">
-        <SectionHeading eyebrow={`Why ${BRAND.module} on ${BRAND.host}`} title="Built to grow the creator economy" />
+        <SectionHeading eyebrow={COPY.whyEyebrow} title={COPY.whyTitle} />
         <div className="grid gap-4 md:grid-cols-3">
           {[
             {
               icon: TrendingUp,
               tone: "bg-butter text-butter-ink",
               title: "Higher booking conversion",
-              body: "An impact badge gives followers a reason to book now and makes premium pricing easier to accept."
+              body: `An impact badge gives ${VOCAB.attendees} a reason to book now and makes premium pricing easier to accept.`
             },
             {
               icon: UserPlus,
               tone: "bg-sky text-sky-ink",
-              title: "New creator supply",
+              title: `New ${VOCAB.expert} supply`,
               body: "Senior experts who would never charge for their time will mentor when it funds a cause."
             },
             {
               icon: Megaphone,
               tone: "bg-peach text-peach-ink",
               title: "Built-in distribution",
-              body: "Every booking makes a shareable impact card, so creators and their audiences become organic marketing."
+              body: `Every booking makes a shareable impact card, so ${VOCAB.experts} and their ${VOCAB.attendees} become organic marketing.`
             }
           ].map((v) => (
             <Card key={v.title} tone="cream">
@@ -262,14 +261,14 @@ export default function OverviewPage() {
           Your expertise already helps people. Now it can fund a cause too.
         </h2>
         <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-white/65">
-          Turn on {BRAND.module} for any existing service in under a minute. No new tools for your audience to learn.
+          Turn on {BRAND.module} for any existing service in under a minute. No new tools for your {VOCAB.attendees} to learn.
         </p>
         <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
           <ButtonLink href="/signup?as=creator" variant="coral" size="lg">
             Enable {BRAND.module}
           </ButtonLink>
           <Button size="lg" onClick={() => switchRole("MENTOR")} className="bg-white/10 hover:bg-white/15">
-            See the creator dashboard
+            See the {VOCAB.expert} dashboard
           </Button>
         </div>
       </section>

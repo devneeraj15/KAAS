@@ -10,7 +10,10 @@
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev"
+    "prisma:migrate": "prisma migrate dev",
+    "test": "tsx --test tests/*.test.ts",
+    "api": "tsx server/index.ts",
+    "sample-event": "node scripts/send-sample-event.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.8.0",
@@ -34,6 +37,7 @@
     "@types/react-dom": "^19.2.3",
     "playwright-chromium": "^1.61.1",
     "prisma": "^7.8.0",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3"
   }
 }

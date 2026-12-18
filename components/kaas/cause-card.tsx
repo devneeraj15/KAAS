@@ -1,3 +1,4 @@
+import { VOCAB } from "@/lib/kaas-config";
 import { MapPin, ShieldCheck, Users } from "lucide-react";
 import { Avatar, Badge, Card, tintFor } from "@/components/ui";
 import { formatMoney, formatNumber } from "@/lib/format";
@@ -44,7 +45,7 @@ export function CauseCard({ ngo, creators = [] }: CauseCardProps) {
             <Avatar key={c.id} name={c.name} size="xs" ring className={i > 0 ? "-ml-2" : ""} />
           ))}
           <span className="ml-2 text-xs text-muted">
-            {creators.length > 0 ? `${creators.length} creator${creators.length > 1 ? "s" : ""}` : "Be the first creator"}
+            {creators.length > 0 ? `${creators.length} ${creators.length > 1 ? VOCAB.experts : VOCAB.expert}` : `Be the first ${VOCAB.expert}`}
           </span>
         </div>
         {ngo.supportersCount ? (
