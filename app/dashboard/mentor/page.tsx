@@ -6,7 +6,7 @@ import { CalendarCheck, Check, Copy, ExternalLink, HeartHandshake, Link2, Sparkl
 import { clientGetAllSessions, clientGetNgo } from "@/lib/client-db";
 import { getCurrentUserClient } from "@/lib/auth";
 import { formatMoney } from "@/lib/format";
-import { BRAND } from "@/lib/brand";
+import { BRAND, VOCAB, COPY } from "@/lib/kaas-config";
 import { Badge, ButtonLink, Card, EmptyState, PageLoader, Stat } from "@/components/ui";
 import { PageContainer, PageHeader } from "@/components/layout/page";
 import { SessionList } from "@/components/dashboard/session-list";
@@ -47,11 +47,11 @@ export default function MentorDashboardPage() {
   const pendingSessionsCount = sessions.filter((s) => s.status === "PENDING").length;
   const delivered = (activeUser.sessionsCompleted || 0) + sessions.filter((s) => s.status === "COMPLETED").length;
   const handle = activeUser.handle || activeUser.name?.toLowerCase().replace(/[^a-z0-9]/g, "") || "you";
-  const profileUrl = `${BRAND.host}.io/${handle}`;
+  const profileUrl = BRAND.profileUrlBase ? `${BRAND.profileUrlBase}/${handle}` : null;
 
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(`https://${profileUrl}`);
+      await navigator.clipboard.writeText(`https://${profileUrl ?? ""}`);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -63,7 +63,7 @@ export default function MentorDashboardPage() {
     <PageContainer>
       <PageHeader
         eyebrow={<Badge tone="peach">{BRAND.module} · My impact</Badge>}
-        title={`Welcome back, ${activeUser.name?.split(" ")[0] ?? "creator"}`}
+        title={`Welcome back, ${activeUser.name?.split(" ")[0] ?? VOCAB.expert}`}
         description="Your bookings, your karma, and the cause your sessions fund."
         actions={
           <ButtonLink href={`/book?id=${activeUser.id}`} variant="secondary">
@@ -130,8 +130,9 @@ export default function MentorDashboardPage() {
               <p className="text-sm font-bold text-ink">Share your impact page</p>
             </div>
             <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
-              Add the {BRAND.module} badge to your bio. Followers can see where their booking money goes before they pay.
+              Add the {BRAND.module} badge to your bio. {VOCAB.Attendees} can see where their booking money goes before they pay.
             </p>
+            {profileUrl && (
             <div className="mt-3 flex items-center gap-2 rounded-full border border-line-strong bg-canvas py-1 pl-4 pr-1">
               <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{profileUrl}</span>
               <button
@@ -143,6 +144,7 @@ export default function MentorDashboardPage() {
                 {copied ? "Copied" : "Copy"}
               </button>
             </div>
+            )}
           </Card>
 
           {pendingSessionsCount > 0 && (

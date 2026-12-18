@@ -1,5 +1,6 @@
 "use client";
 
+import { VOCAB } from "@/lib/kaas-config";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -83,9 +84,9 @@ export function BookMentorClientPage({ mentorId }: BookMentorClientPageProps) {
     return (
       <PageContainer className="max-w-xl">
         <EmptyState
-          title="This creator isn't available"
-          description="The profile you're trying to book doesn't exist, or they've turned off KAAS bookings."
-          action={<ButtonLink href="/mentors">Browse impact creators</ButtonLink>}
+          title={`This ${VOCAB.expert} isn't available`}
+          description="The profile you're trying to book doesn't exist, or they've turned off impact bookings."
+          action={<ButtonLink href="/mentors">Browse impact {VOCAB.experts}</ButtonLink>}
         />
       </PageContainer>
     );
@@ -113,7 +114,7 @@ export function BookMentorClientPage({ mentorId }: BookMentorClientPageProps) {
     }
 
     if (activeUser.role !== "MENTEE") {
-      setError("Creators can't book sessions. Switch to the audience view to book.");
+      setError(`${VOCAB.Experts} can't book sessions. Switch to the ${VOCAB.attendee} view to book.`);
       return;
     }
 
@@ -149,7 +150,7 @@ export function BookMentorClientPage({ mentorId }: BookMentorClientPageProps) {
   return (
     <PageContainer className="pb-40 lg:pb-10">
       <Link href="/mentors" className="mb-5 inline-flex items-center gap-1.5 text-sm font-semibold text-muted transition-colors hover:text-ink">
-        <ArrowLeft className="size-4" /> All creators
+        <ArrowLeft className="size-4" /> All {VOCAB.experts}
       </Link>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_420px] xl:items-start">
@@ -223,9 +224,9 @@ export function BookMentorClientPage({ mentorId }: BookMentorClientPageProps) {
             <div className="space-y-6 p-5 sm:p-6">
               {!isAudience && (
                 <div className="flex flex-col gap-3 rounded-control border border-butter-ink/20 bg-butter p-3.5 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-[13px] font-medium text-butter-ink">You're viewing as a creator. Switch to the audience view to book.</p>
+                  <p className="text-[13px] font-medium text-butter-ink">You're viewing as {VOCAB.expert === "expert" ? "an" : "a"} {VOCAB.expert}. Switch to the {VOCAB.attendee} view to book.</p>
                   <Button size="sm" variant="secondary" onClick={switchToAudience}>
-                    View as audience
+                    View as {VOCAB.attendee}
                   </Button>
                 </div>
               )}
@@ -311,7 +312,7 @@ export function BookMentorClientPage({ mentorId }: BookMentorClientPageProps) {
                             <span className="truncate text-sm font-semibold text-ink">{ngo.name}</span>
                             {isDefault && (
                               <Badge tone="peach" size="xs">
-                                Creator's pick
+                                {VOCAB.Expert}'s pick
                               </Badge>
                             )}
                           </span>
@@ -331,7 +332,7 @@ export function BookMentorClientPage({ mentorId }: BookMentorClientPageProps) {
                 </div>
               </fieldset>
 
-              <Field label="What would you like to cover?" hint="Optional. Helps the creator prepare.">
+              <Field label="What would you like to cover?" hint={`Optional. Helps the ${VOCAB.expert} prepare.`}>
                 {(id) => (
                   <Textarea
                     id={id}

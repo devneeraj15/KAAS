@@ -144,7 +144,7 @@ async function run() {
 
   try {
     // 1. Overview Hero & Platform Value Prop
-    console.log("1. Opening KAAS x Topmate Overview...");
+    console.log("1. Opening KAAS Overview...");
     await page.goto(baseUrl, { waitUntil: "networkidle" });
     await page.waitForSelector('h1:has-text("Turn every session into")');
     await sleep(2200);
@@ -154,7 +154,7 @@ async function run() {
     await smoothScrollTo(page, 620);
     await sleep(1600);
 
-    // Scroll to "Why KAAS on topmate — Built to grow the creator economy"
+    // Scroll to "Why KAAS — Built to grow your community"
     await smoothScrollTo(page, 1480);
     await sleep(1800);
 
@@ -162,9 +162,9 @@ async function run() {
     await smoothScrollTo(page, 0);
     await sleep(700);
 
-    // 2. Impact Creators Directory & Tag Filtering
-    console.log("2. Exploring Impact Creators...");
-    await page.click('a:has-text("Explore impact creators")');
+    // 2. Impact Experts Directory & Tag Filtering
+    console.log("2. Exploring Impact Experts...");
+    await page.click('a:has-text("Explore impact experts")');
     await page.waitForURL("**/mentors**");
     await page.waitForSelector('h1:has-text("Learn from the best")');
     await sleep(1400);
@@ -176,7 +176,7 @@ async function run() {
     await sleep(1000);
     await page.screenshot({ path: path.join(SCRATCH_DIR, "frame_02_creators.png") });
 
-    // 3. Creator Booking Flow (Aditi Rao -> Akshar Learning Trust, Nashik)
+    // 3. Expert Booking Flow (Aditi Rao -> Akshar Learning Trust, Nashik)
     console.log("3. Booking Aditi Rao...");
     await page.locator('a:has-text("Book now")').first().click();
     await page.waitForURL("**/book**");
@@ -232,15 +232,15 @@ async function run() {
     await sleep(1600);
     await page.screenshot({ path: path.join(SCRATCH_DIR, "frame_06_causes.png") });
 
-    // 6. Set up KAAS Onboarding (Creator + Indian NGO 80G/12A/Darpan Verification)
-    console.log("6. Showcasing Setup Wizard (Creator & NGO compliance)...");
+    // 6. Set up KAAS Onboarding (Expert + Indian NGO 80G/12A/Darpan Verification)
+    console.log("6. Showcasing Setup Wizard (Expert & NGO compliance)...");
     await page.locator('aside nav a:has-text("Set up KAAS")').click();
     await page.waitForURL("**/signup**");
     await page.waitForSelector("text=How will you use KAAS?");
     await smoothScrollTo(page, 0);
     await sleep(1100);
 
-    await page.click('button:has-text("I\'m a creator")');
+    await page.click('button:has-text("I\'m an expert")');
     await page.waitForSelector('h1:has-text("Turn on KAAS")');
     await sleep(1000);
     await smoothScrollTo(page, 220);
@@ -257,9 +257,9 @@ async function run() {
     await sleep(900);
     await page.screenshot({ path: path.join(SCRATCH_DIR, "frame_07_ngo_setup.png") });
 
-    // 7. Creator Impact Dashboard (Aditi Rao's live impact & Karma points)
-    console.log("7. Switching to Creator view (My Impact Dashboard)...");
-    await page.locator('aside [role="tablist"][aria-label="Viewing as"] [role="tab"]:has-text("Creator")').click();
+    // 7. Expert Impact Dashboard (Aditi Rao's live impact & Karma points)
+    console.log("7. Switching to Expert view (My Impact Dashboard)...");
+    await page.locator('aside [role="tablist"][aria-label="Viewing as"] [role="tab"]:has-text("Expert")').click();
     await page.waitForURL("**/dashboard/mentor**");
     await page.waitForSelector('h1:has-text("Welcome back, Aditi")');
     await sleep(1800);
@@ -269,7 +269,7 @@ async function run() {
 
     await page.locator('main [role="tab"]:has-text("Past")').click();
     await sleep(1200);
-    await page.screenshot({ path: path.join(SCRATCH_DIR, "frame_08_creator_dashboard.png") });
+    await page.screenshot({ path: path.join(SCRATCH_DIR, "frame_08_expert_dashboard.png") });
 
     await page.locator('main [role="tab"]:has-text("Upcoming")').click();
     await sleep(1400);

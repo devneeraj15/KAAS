@@ -6,7 +6,7 @@ import { CalendarCheck, CalendarClock, Check, Copy, HeartHandshake, PartyPopper,
 import { clientGetAllSessions } from "@/lib/client-db";
 import { getCurrentUserClient } from "@/lib/auth";
 import { formatMoney, formatSessionDate, formatSessionTime } from "@/lib/format";
-import { BRAND } from "@/lib/brand";
+import { BRAND, VOCAB, COPY } from "@/lib/kaas-config";
 import { Badge, Button, ButtonLink, EmptyState, PageLoader, Stat } from "@/components/ui";
 import { PageContainer, PageHeader } from "@/components/layout/page";
 import { SessionList } from "@/components/dashboard/session-list";
@@ -49,7 +49,7 @@ export default function MenteeDashboardPage() {
   const causes = new Set(sessions.filter((s) => s.status !== "PENDING").map((s) => s.ngoId)).size;
 
   const shareText = justBooked
-    ? `I just booked a session with ${justBooked.mentor?.name} on ${BRAND.host}, and 100% of it (${formatMoney(justBooked.priceCents, justBooked.currency)}) goes to ${justBooked.ngo?.name}. Learning + impact 🙌`
+    ? `I just booked a session with ${justBooked.mentor?.name} ${BRAND.platformName ? ` on ${BRAND.platformName}` : ""} through ${BRAND.moduleLong}, and 100% of it (${formatMoney(justBooked.priceCents, justBooked.currency)}) goes to ${justBooked.ngo?.name}. Learning + impact 🙌`
     : "";
 
   const copyShare = async () => {
@@ -118,8 +118,8 @@ export default function MenteeDashboardPage() {
           <EmptyState
             icon={<CalendarCheck className="size-5" />}
             title="No upcoming sessions"
-            description="Book a 1:1 with an impact creator. You get expert advice, and a cause gets 100% of the fee."
-            action={<ButtonLink href="/mentors">Find a creator</ButtonLink>}
+            description={`Book a 1:1 with an impact ${VOCAB.expert}. You get their advice, and a cause gets 100% of the fee.`}
+            action={<ButtonLink href="/mentors">Browse {VOCAB.experts}</ButtonLink>}
           />
         }
         emptyPast={<EmptyState title="No past sessions yet" description="Sessions you've finished will show up here with the impact they made." />}

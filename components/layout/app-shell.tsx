@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { getCurrentUserClient, resetActiveUsersClient, setMockRoleClient } from "@/lib/auth";
 import { clientResetDemoData } from "@/lib/client-db";
-import { BRAND } from "@/lib/brand";
+import { BRAND, VOCAB, COPY } from "@/lib/kaas-config";
 import { cn } from "@/lib/cn";
 import { Avatar, Badge, Modal, Tabs } from "@/components/ui";
 
@@ -54,13 +54,14 @@ interface HostItem {
 }
 
 /** Core host sections, shown for context. They live outside this prototype. */
-const HOST_ITEMS: HostItem[] = [
-  { label: "Home", icon: LayoutGrid },
-  { label: "Bookings", icon: CalendarCheck },
-  { label: "Services", icon: Package },
-  { label: "Testimonials", icon: MessageSquareQuote },
-  { label: "Payments", icon: Wallet }
-];
+const HOST_ICONS: Record<string, LucideIcon> = {
+  home: LayoutGrid,
+  bookings: CalendarCheck,
+  services: Package,
+  testimonials: MessageSquareQuote,
+  payments: Wallet
+};
+const HOST_ITEMS: HostItem[] = BRAND.hostNav.map((label) => ({ label, icon: HOST_ICONS[label.toLowerCase()] ?? LayoutGrid }));
 
 interface KaasItem {
   label: string;
@@ -72,7 +73,7 @@ interface KaasItem {
 function kaasItems(role: Role): KaasItem[] {
   return [
     { label: "Overview", href: "/", icon: Home },
-    { label: "Impact creators", mobileLabel: "Creators", href: "/mentors", icon: Users },
+    { label: `Impact ${VOCAB.experts}`, mobileLabel: VOCAB.Experts, href: "/mentors", icon: Users },
     { label: "Causes", href: "/ngos", icon: HeartHandshake },
     role === "MENTOR"
       ? { label: "My impact", mobileLabel: "Impact", href: "/dashboard/mentor", icon: Sparkles }
@@ -123,7 +124,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const onHostItem = (label: string) => {
     setSheetOpen(false);
-    showToast(`${label} is part of core ${BRAND.host}. This prototype covers the ${BRAND.module} module.`);
+    showToast(`${label} belongs to ${BRAND.platformName || "the host platform"}. This demo covers ${BRAND.module} only.`);
   };
 
   const resetDemo = () => {
@@ -144,6 +145,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label="Main">
+            {HOST_ITEMS.length > 0 && (
             <ul className="space-y-0.5">
               {HOST_ITEMS.map((item) => (
                 <li key={item.label}>
@@ -158,9 +160,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </li>
               ))}
             </ul>
+            )}
 
             {/* KAAS module */}
-            <div className="mt-4 rounded-card border border-line bg-cream p-1.5">
+            <div className={cn(HOST_ITEMS.length > 0 && "mt-4", "rounded-card border border-line bg-cream p-1.5")}>
               <div className="flex items-center justify-between px-2.5 pb-1.5 pt-2">
                 <span className="flex items-center gap-2 text-[13px] font-bold text-ink">
                   <span className="inline-flex size-6 items-center justify-center rounded-full bg-coral text-white">
@@ -237,7 +240,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             aria-label="Open account and demo controls"
           >
             <Avatar name={user?.name} size="xs" />
-            {role === "MENTOR" ? "Creator" : "Audience"}
+            {role === "MENTOR" ? VOCAB.Expert : VOCAB.Attendee}
           </button>
         </header>
 
@@ -247,7 +250,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <footer className="border-t border-line px-4 py-6 text-xs text-subtle sm:px-6 lg:px-10">
             <div className="mx-auto flex max-w-6xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <p>
-                {BRAND.module} · {BRAND.moduleLong}. A module prototype for {BRAND.host}.
+                {COPY.footer}
               </p>
               <p>Demo data only. No real payments are processed.</p>
             </div>
@@ -289,11 +292,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
 
         {/* ---------------- Mobile account / demo sheet ---------------- */}
-        <Modal open={sheetOpen} onClose={() => setSheetOpen(false)} title="Demo controls" description={`Preview ${BRAND.module} as a creator or as their audience.`}>
+        <Modal open={sheetOpen} onClose={() => setSheetOpen(false)} title="Demo controls" description={`Preview ${BRAND.module} as ${VOCAB.expert === "expert" ? "an" : "a"} ${VOCAB.expert} or as their ${VOCAB.attendee}.`}>
           <ViewAsToggle role={role} onChange={switchRole} />
           <ProfileRow user={user} className="mt-4" />
           <div className="mt-5 border-t border-line pt-4">
-            <p className="mb-1 px-1 text-[11px] font-semibold uppercase tracking-wide text-subtle">More in {BRAND.host}</p>
+            <p className="mb-1 px-1 text-[11px] font-semibold uppercase tracking-wide text-subtle">{BRAND.hasPlatform ? `More in ${BRAND.platformName}` : "More"}</p>
             <ul>
               {HOST_ITEMS.map((item) => (
                 <li key={item.label}>
@@ -348,8 +351,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 function Wordmark() {
   return (
-    <Link href="/" className="flex items-baseline gap-0.5 text-[22px] font-extrabold leading-none tracking-tightest text-ink" aria-label={`${BRAND.host} ${BRAND.module} home`}>
-      {BRAND.host}
+    <Link href="/" className="flex items-baseline gap-0.5 text-[22px] font-extrabold leading-none tracking-tightest text-ink" aria-label={`${BRAND.hasPlatform ? BRAND.platformName + " " : ""}${BRAND.module} home`}>
+      {BRAND.logoUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={BRAND.logoUrl} alt={BRAND.hasPlatform ? BRAND.platformName : BRAND.moduleLong} className="h-6 w-auto" />
+      ) : (
+        BRAND.logoText
+      )}
       <span className="size-1.5 rounded-full bg-coral" aria-hidden />
     </Link>
   );
@@ -366,8 +374,8 @@ function ViewAsToggle({ role, onChange }: { role: Role; onChange: (role: Role) =
         value={role}
         onChange={(next) => next !== role && onChange(next)}
         items={[
-          { value: "MENTOR", label: "Creator" },
-          { value: "MENTEE", label: "Audience" }
+          { value: "MENTOR", label: VOCAB.Expert },
+          { value: "MENTEE", label: VOCAB.Attendee }
         ]}
       />
     </div>
@@ -380,7 +388,7 @@ function ProfileRow({ user, className }: { user: any | null; className?: string 
       <Avatar name={user?.name} size="sm" />
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold text-ink">{user?.name ?? " "}</p>
-        <p className="truncate text-xs text-muted">{user?.title ?? (user?.role === "MENTOR" ? "Creator" : "Audience member")}</p>
+        <p className="truncate text-xs text-muted">{user?.title ?? (user?.role === "MENTOR" ? VOCAB.Expert : VOCAB.Attendee)}</p>
       </div>
     </div>
   );

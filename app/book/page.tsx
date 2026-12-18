@@ -6,7 +6,7 @@ import { BookMentorClientPage } from "@/components/book/book-mentor-client";
 import { PageLoader } from "@/components/ui";
 
 /**
- * Query-param booking route (/book?id=...). Works for every creator,
+ * Query-param booking route (/book?id=...). Works for every expert,
  * including ones created in the browser, because nothing needs prerendering.
  */
 function BookFromQuery() {

@@ -1,5 +1,6 @@
 "use client";
 
+import { VOCAB } from "@/lib/kaas-config";
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -150,7 +151,7 @@ function SimulateCheckoutContent() {
                   <dd className="font-medium text-ink">{amount}</dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-muted">Creator keeps</dt>
+                  <dt className="text-muted">{VOCAB.Expert} keeps</dt>
                   <dd className="font-medium text-ink">{formatMoney(0, session.currency)}</dd>
                 </div>
                 <div className="flex justify-between">

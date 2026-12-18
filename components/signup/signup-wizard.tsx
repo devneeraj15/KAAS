@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowLeft, ArrowRight, Check, Globe2, HeartHandshake, ReceiptText, Sparkles, Users } from "lucide-react";
 import { clientCreateNgo, clientCreateUser } from "@/lib/client-db";
 import { setActiveUserIdClient, setMockRoleClient } from "@/lib/auth";
-import { BRAND } from "@/lib/brand";
+import { BRAND, VOCAB } from "@/lib/kaas-config";
 import { cn } from "@/lib/cn";
 import { Badge, Button, Card, Field, Input, Select, Textarea } from "@/components/ui";
 import { useViewer } from "@/components/layout/app-shell";
@@ -20,7 +20,7 @@ interface SignupWizardProps {
 const PERSONAS: Array<{ id: Persona; title: string; body: string; icon: typeof Sparkles; tone: string; badge?: string }> = [
   {
     id: "MENTOR",
-    title: "I'm a creator",
+    title: `I'm ${VOCAB.expert === "expert" ? "an" : "a"} ${VOCAB.expert}`,
     body: "Pledge your session earnings to a cause and get an impact badge on your page.",
     icon: Sparkles,
     tone: "bg-peach text-peach-ink",
@@ -29,14 +29,14 @@ const PERSONAS: Array<{ id: Persona; title: string; body: string; icon: typeof S
   {
     id: "MENTEE",
     title: "I want to book",
-    body: "Learn from top creators. 100% of what you pay funds a verified cause.",
+    body: `Learn from top ${VOCAB.experts}. 100% of what you pay funds a verified cause.`,
     icon: Users,
     tone: "bg-mint text-mint-ink"
   },
   {
     id: "NGO",
     title: "I represent an NGO",
-    body: "Get verified and start receiving funds from creator sessions.",
+    body: `Get verified and start receiving funds from ${VOCAB.expert} sessions.`,
     icon: HeartHandshake,
     tone: "bg-lavender text-lavender-ink"
   }
@@ -269,7 +269,7 @@ export function SignupWizard({ ngos, initialPersona = null }: SignupWizardProps)
 
             {errorBox}
             <Button type="submit" size="lg" block disabled={loading}>
-              {loading ? "Creating profile…" : "Create profile & browse creators"}
+              {loading ? "Creating profile…" : `Create profile & browse ${VOCAB.experts}`}
             </Button>
           </form>
         )}
