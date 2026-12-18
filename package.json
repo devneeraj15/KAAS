@@ -12,7 +12,8 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "test": "tsx --test tests/*.test.ts",
-    "api": "tsx server/index.ts"
+    "api": "tsx server/index.ts",
+    "sample-event": "node scripts/send-sample-event.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.8.0",
