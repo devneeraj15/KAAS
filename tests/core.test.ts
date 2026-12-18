@@ -41,8 +41,8 @@ test("happy path pays the NGO, creates the call and builds both cards", async ()
   assert.equal(rec.ngoId, "ngo-1");
   assert.match(rec.meeting!.joinUrl, /^https:\/\//);
   assert.match(rec.cards.expert.shareText, /Test Trust/);
-  assert.equal(rec.cards.attendee.attendeeFirstName, "Ishaan");
-  assert.ok(!JSON.stringify(rec.cards).includes("Verma"), "attendee surname must not appear on a public card");
+  assert.ok(!JSON.stringify(rec.cards).includes("Ishaan"), "attendee name must not appear on a public card");
+  assert.match(rec.id, /^imp_[a-f0-9]{32}$/);
 });
 
 test("same payment delivered twice pays once", async () => {
@@ -52,6 +52,16 @@ test("same payment delivered twice pays once", async () => {
   assert.equal(a.id, b.id);
   assert.equal(a.payout.id, b.payout.id);
   assert.equal((await d.store.list()).length, 1);
+});
+
+test("simultaneous deliveries of one payment pay once", async () => {
+  let paid = 0;
+  const inner = new SimulatedPaymentProvider();
+  const payments: PaymentProvider = { id: "slow", payout: async (i) => { paid++; await new Promise((r) => setTimeout(r, 20)); return inner.payout(i); } };
+  const d = deps({ payments });
+  const [a, b] = await Promise.all([handleHostEvent(event(), d), handleHostEvent(event(), d)]);
+  assert.equal(a.id, b.id);
+  assert.equal(paid, 1);
 });
 
 test("unverified NGO blocks the payout", async () => {

@@ -99,8 +99,6 @@ export interface ImpactCard {
   /** Plain-text post ready to paste into social apps. */
   shareText: string;
   expertName: string;
-  /** First name only: attendees' full names are never put on a public card. */
-  attendeeFirstName?: string;
   ngoName: string;
   ngoLogo?: string;
   amount: Money;

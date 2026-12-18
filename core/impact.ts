@@ -13,7 +13,10 @@ export interface Deps {
   now?: () => Date;
 }
 
-const firstName = (name?: string) => name?.trim().split(/\s+/)[0] || undefined;
+/** Unguessable public id: it is the only thing protecting a public card URL. */
+function newImpactId(): string {
+  return `imp_${globalThis.crypto.randomUUID().replace(/-/g, "")}`;
+}
 
 /**
  * The one entry point every integration (REST, webhook, widget, demo) ends up in.
@@ -22,7 +25,20 @@ const firstName = (name?: string) => name?.trim().split(/\s+/)[0] || undefined;
  * 2. The expert's NGO must exist and be verified, or nothing moves.
  * 3. Money moves first; a failed call link is recorded and retried on the next delivery.
  */
-export async function handleHostEvent(event: HostEvent, deps: Deps): Promise<ImpactRecord> {
+export function handleHostEvent(event: HostEvent, deps: Deps): Promise<ImpactRecord> {
+  // Two simultaneous deliveries of the same payment share one run (single process).
+  // Across processes, safety comes from the provider's idempotency key and the store.
+  const key = `${event.platform}:${event.payment.id}`;
+  const running = inflight.get(key);
+  if (running) return running;
+  const run = processEvent(event, deps).finally(() => inflight.delete(key));
+  inflight.set(key, run);
+  return run;
+}
+
+const inflight = new Map<string, Promise<ImpactRecord>>();
+
+async function processEvent(event: HostEvent, deps: Deps): Promise<ImpactRecord> {
   const { store } = deps;
   const existing = await store.getByPayment(event.platform, event.payment.id);
   if (existing?.status === "complete") return existing;
@@ -64,7 +80,7 @@ export async function handleHostEvent(event: HostEvent, deps: Deps): Promise<Imp
 
   const now = (deps.now?.() ?? new Date()).toISOString();
   const record: ImpactRecord = {
-    id: existing?.id ?? `imp_${event.platform}_${event.payment.id}`.replace(/[^A-Za-z0-9_.-]/g, "_"),
+    id: existing?.id ?? newImpactId(),
     platform: event.platform,
     bookingId: booking.id,
     paymentId: event.payment.id,
@@ -105,7 +121,6 @@ function buildCards(event: HostEvent, ngo: Ngo, amount: { amount: number; curren
   const date = booking.startsAt.slice(0, 10);
   const base = {
     expertName: booking.expert.name,
-    attendeeFirstName: firstName(booking.attendee.name),
     ngoName: ngo.name,
     ngoLogo: ngo.logo,
     amount,
